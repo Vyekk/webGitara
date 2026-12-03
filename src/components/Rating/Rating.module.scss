@@ -1,13 +1,48 @@
 .rating {
-    position: absolute;
-    top: 10px;
-    left: 10px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
 }
-.ratingNumber {
-    font-size: 12px;
-    display: inline-block;
-    margin: 0;
+
+.stars {
+    display: flex;
+}
+
+.star {
+    width: 28px;
+    height: 28px;
     padding: 0;
-    margin-left: 5px;
-    transform: translateY(-6px);
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    position: relative;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 5px;
+        background: #2c3142;
+        clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+}
+
+.full::before {
+    background: var(--brand);
+}
+
+.text {
+    display: inline-flex;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.mine {
+    color: var(--ink);
 }

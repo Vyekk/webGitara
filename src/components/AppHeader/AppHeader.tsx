@@ -1,11 +1,7 @@
-import { forwardRef, ReactNode, useContext, useEffect, useState } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars, faGear, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { ModalContext } from 'components/Modal/ModalContext';
-import SongsLibrary from 'components/SongsLibrary/SongsLibrary';
-import { Settings } from 'components/Settings/Settings';
-import Users from 'components/Users/Users';
 import { useAuth } from 'context/AuthContext';
 import useRequiredUser from 'utils/useRequiredUser';
 import logo from 'assets/webGitaraLogo.png';
@@ -13,7 +9,6 @@ import styles from './AppHeader.module.scss';
 
 // Górna nawigacja aplikacji. Na telefonie pozycje chowają się pod przyciskiem menu.
 const AppHeader = forwardRef<HTMLElement>((_, ref) => {
-    const { openModal, setModal } = useContext(ModalContext);
     const { logout } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -23,12 +18,6 @@ const AppHeader = forwardRef<HTMLElement>((_, ref) => {
     const canModerate = isAdmin || (Array.isArray(user.roles) && user.roles.includes('moderator'));
 
     useEffect(() => setMenuOpen(false), [location.pathname]);
-
-    const open = (content: ReactNode) => {
-        setMenuOpen(false);
-        setModal(content);
-        openModal();
-    };
 
     const handleLogout = async () => {
         await logout();
@@ -60,34 +49,26 @@ const AppHeader = forwardRef<HTMLElement>((_, ref) => {
                 <NavLink to="/play/dashboard" className={linkClass}>
                     Pulpit
                 </NavLink>
-                <button type="button" className={styles.item} onClick={() => open(<SongsLibrary />)}>
+                <NavLink to="/play/biblioteka" className={linkClass}>
                     Biblioteka
-                </button>
+                </NavLink>
                 <NavLink to="/play/edit" end className={linkClass}>
                     Nowy utwór
                 </NavLink>
                 {isAdmin && (
-                    <button type="button" className={styles.item} onClick={() => open(<Users />)}>
+                    <NavLink to="/play/uzytkownicy" className={linkClass}>
                         Użytkownicy
-                    </button>
+                    </NavLink>
                 )}
                 {canModerate && (
-                    <button
-                        type="button"
-                        className={styles.item}
-                        onClick={() => open(<SongsLibrary isShowingDeletedSongs />)}
-                    >
+                    <NavLink to="/play/kosz" className={linkClass}>
                         Kosz
-                    </button>
+                    </NavLink>
                 )}
                 <span className={styles.spacer} />
-                <button
-                    type="button"
-                    className={`${styles.item} ${styles.settings}`}
-                    onClick={() => open(<Settings />)}
-                >
+                <NavLink to="/play/ustawienia" className={linkClass}>
                     <FontAwesomeIcon icon={faGear} /> <span>Ustawienia</span>
-                </button>
+                </NavLink>
                 <button type="button" className={styles.item} onClick={handleLogout}>
                     Wyloguj się
                 </button>

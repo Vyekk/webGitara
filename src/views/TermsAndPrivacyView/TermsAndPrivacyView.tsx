@@ -1,7 +1,6 @@
 import Footer from 'components/Footer/Footer';
 import Header from 'components/Header/Header';
 import styles from './TermsAndPrivacyView.module.scss';
-import Section from 'components/Section/Section';
 
 // Dane administratora danych osobowych wyświetlane w polityce prywatności.
 const ADMIN_NAME = 'Konrad Koluch';
@@ -9,10 +8,9 @@ const CONTACT_EMAIL = 'support@konradkoluch.usermd.net';
 
 const TermsAndPrivacyView = () => {
     return (
-        <>
-            <Section dark>
-                <Header />
-                <div className={styles.termsOfUseContent}>
+        <div className={styles.page}>
+            <Header />
+            <main className={styles.termsOfUseContent}>
                     <h1>Regulamin korzystania z aplikacji muzycznej webGitara</h1>
 
                     <section>
@@ -212,10 +210,9 @@ const TermsAndPrivacyView = () => {
                             kontakt: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
                         </p>
                     </section>
-                </div>
-            </Section>
+            </main>
             <Footer />
-        </>
+        </div>
     );
 };
 

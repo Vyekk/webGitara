@@ -1,4 +1,3 @@
-import Title from 'components/Title/Title';
 import styles from './Users.module.scss';
 import Input from 'components/Input/Input';
 import { useEffect, useState } from 'react';
@@ -59,7 +58,7 @@ const Users = () => {
         if (ok) {
             setSelectedUser({ ...selectedUser, roles: [accountType] });
         }
-        setMessage(ok ? 'Zmieniono typ konta!' : 'Nie udało się zmienić typu konta.');
+        setMessage(ok ? 'Zapisano typ konta.' : 'Nie udało się zmienić typu konta.');
     };
 
     const handleDeleteUser = async () => {
@@ -67,94 +66,111 @@ const Users = () => {
 
         if (window.confirm(`Czy na pewno chcesz usunąć konto użytkownika ${selectedUser.username}?`)) {
             const ok = await deleteUser(selectedUser.idUser);
-            setMessage(ok ? 'Konto zostało usunięte!' : 'Nie udało się usunąć konta.');
+            setMessage(ok ? 'Konto zostało usunięte.' : 'Nie udało się usunąć konta.');
             if (ok) setSelectedUser(null);
         }
     };
 
+    const formatDate = (value?: string | Date) =>
+        value
+            ? new Date(value).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' })
+            : 'brak';
+
     return (
-        <div className={styles.usersWrapper}>
-            <Title tag="h2">Użytkownicy</Title>
-            <div className={styles.usersSettings}>
-                <div className={styles.userChooseWrapper}>
-                    <label>
-                        <Title tag="h3">Wyszukaj użytkownika</Title>
-                        <Input id="search" value={searchTerm} onChange={handleSearch}>
-                            Wyszukaj użytkownika
-                        </Input>
+        <div className={styles.wrapper}>
+            <h1 className={styles.title}>Użytkownicy</h1>
+            <div className={styles.layout}>
+                <section className={styles.card}>
+                    <label className={styles.searchLabel} htmlFor="search">
+                        Szukaj po nazwie
                     </label>
+                    <Input id="search" value={searchTerm} onChange={handleSearch}>
+                        np. konrad
+                    </Input>
                     <UsersList users={users} searchingTerm={searchTerm} setSelectedUser={setSelectedUser} />
-                </div>
-                <div className={styles.userInfo}>
-                    <Title tag="h3">Informacje o użytkowniku</Title>
-                    <ul>
-                        <li>E-mail: {selectedUser?.email || 'brak'}</li>
-                        <li>
-                            Data założenia konta:{' '}
-                            {selectedUser?.created_at
-                                ? new Date(selectedUser.created_at).toLocaleString('pl-PL', {
-                                      day: '2-digit',
-                                      month: '2-digit',
-                                      year: 'numeric',
-                                  })
-                                : 'brak'}
-                        </li>
-                        <li>
-                            Średnia ocena utworów:{' '}
-                            {Number(selectedUser?.average_published_song_rating ?? 0).toFixed(2) || 'brak'}
-                        </li>
-                        <li>Liczba ocen utworów: {selectedUser?.number_of_ratings_received || 'brak'}</li>
-                    </ul>
-                    <form onSubmit={handleSaveChanges}>
-                        <Title tag="h3">Typ konta</Title>
-                        <label>
-                            <div className={styles.radioButtonWrapper}>
-                                <Input
+                </section>
+                <section className={styles.card}>
+                    {!selectedUser ? (
+                        <p className={styles.placeholder}>Wybierz osobę z listy, żeby zobaczyć szczegóły.</p>
+                    ) : (
+                        <>
+                            <h2 className={styles.cardTitle}>{selectedUser.username}</h2>
+                            <dl className={styles.facts}>
+                                <div>
+                                    <dt>E-mail</dt>
+                                    <dd>{selectedUser.email || 'brak'}</dd>
+                                </div>
+                                <div>
+                                    <dt>Konto od</dt>
+                                    <dd>{formatDate(selectedUser.created_at)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Średnia ocena utworów</dt>
+                                    <dd>{Number(selectedUser.average_published_song_rating ?? 0).toFixed(2)}</dd>
+                                </div>
+                                <div>
+                                    <dt>Liczba ocen</dt>
+                                    <dd>{selectedUser.number_of_ratings_received ?? 0}</dd>
+                                </div>
+                            </dl>
+                            <form onSubmit={handleSaveChanges} className={styles.form}>
+                                <fieldset className={styles.roles}>
+                                    <legend className={styles.legend}>Typ konta</legend>
+                            <label className={styles.role}>
+                                <input
                                     type="radio"
-                                    id="isUser"
                                     name="accountType"
                                     value="user"
                                     checked={accountType === 'user'}
                                     onChange={handleAccountTypeChange}
                                 />
-                            </div>
-                            Użytkownik
-                        </label>
-                        <label>
-                            <div className={styles.radioButtonWrapper}>
-                                <Input
+                                <span>
+                                    <span className={styles.roleName}>Użytkownik</span>
+                                    <span className={styles.roleHint}>Gra, dodaje utwory, ocenia i komentuje.</span>
+                                </span>
+                            </label>
+                            <label className={styles.role}>
+                                <input
                                     type="radio"
-                                    id="isModerator"
                                     name="accountType"
                                     value="moderator"
                                     checked={accountType === 'moderator'}
                                     onChange={handleAccountTypeChange}
                                 />
-                            </div>
-                            Moderator
-                        </label>
-                        <label>
-                            <div className={styles.radioButtonWrapper}>
-                                <Input
+                                <span>
+                                    <span className={styles.roleName}>Moderator</span>
+                                    <span className={styles.roleHint}>Dodatkowo usuwa utwory i komentarze, obsługuje zgłoszenia.</span>
+                                </span>
+                            </label>
+                            <label className={styles.role}>
+                                <input
                                     type="radio"
-                                    id="isAdmin"
                                     name="accountType"
                                     value="admin"
                                     checked={accountType === 'admin'}
                                     onChange={handleAccountTypeChange}
                                 />
-                            </div>
-                            Administrator
-                        </label>
-                        <div className={styles.buttonsWrapper}>
-                            <Button type="submit">Zapisz zmiany</Button>
-                            <Button type="button" onClick={handleDeleteUser}>
-                                Usuń konto
-                            </Button>
-                        </div>
-                        {message && <div className={styles.message}>{message}</div>}
-                    </form>
-                </div>
+                                <span>
+                                    <span className={styles.roleName}>Administrator</span>
+                                    <span className={styles.roleHint}>Pełny dostęp, w tym zarządzanie kontami.</span>
+                                </span>
+                            </label>
+                                </fieldset>
+                                <div className={styles.buttons}>
+                                    <Button type="submit">Zapisz typ konta</Button>
+                                    <Button type="button" isDark onClick={handleDeleteUser}>
+                                        Usuń konto
+                                    </Button>
+                                </div>
+                                {message && (
+                                    <p className={styles.message} role="status">
+                                        {message}
+                                    </p>
+                                )}
+                            </form>
+                        </>
+                    )}
+                </section>
             </div>
         </div>
     );

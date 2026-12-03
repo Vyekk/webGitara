@@ -1,39 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import styles from 'components/Header/Header.module.scss';
-import HeaderNavigation from 'components/Header/HeaderNavigation';
-import Logo from 'components/Logo/Logo';
-import Button from 'components/Button/Button';
+import logo from 'assets/webGitaraLogo.png';
+import { useAuth } from 'context/AuthContext';
 
 const Header = () => {
-    const [isVisible, setIsVisible] = useState(false);
-    const [isDesktop, setIsDesktop] = useState(false);
-
-    useEffect(() => {
-        const updateIsDesktop = () => {
-            const element = document.querySelector(`.${styles.desktopSize}`);
-            if (element !== null) {
-                const desktopSize = parseInt(window.getComputedStyle(element).width, 10);
-                setIsDesktop(window.innerWidth >= desktopSize);
-            }
-        };
-
-        updateIsDesktop();
-
-        window.addEventListener('resize', updateIsDesktop);
-
-        return () => {
-            window.removeEventListener('resize', updateIsDesktop);
-        };
-    }, []);
+    const [isOpen, setIsOpen] = useState(false);
+    const { user } = useAuth();
 
     return (
         <header className={styles.wrapper}>
-            <div className={styles.desktopSize}></div>
-            <div className={styles.logoNav}>
-                <Logo />
-                <Button onClick={() => setIsVisible(!isVisible)}>&equiv;</Button>
+            <div className={styles.inner}>
+                <Link to="/" className={styles.brand} aria-label="webGitara – strona główna">
+                    <img src={logo} alt="" />
+                    <span>webGitara</span>
+                </Link>
+                <button
+                    type="button"
+                    className={styles.menuButton}
+                    aria-expanded={isOpen}
+                    aria-controls="site-nav"
+                    onClick={() => setIsOpen((v) => !v)}
+                >
+                    Menu
+                </button>
+                <nav id="site-nav" className={`${styles.nav} ${isOpen ? styles.navOpen : ''}`}>
+                    <a href="/#about" onClick={() => setIsOpen(false)}>
+                        Jak to działa
+                    </a>
+                    <a href="/#demo" onClick={() => setIsOpen(false)}>
+                        Demo
+                    </a>
+                    <Link to="/termsandprivacyview">Regulamin</Link>
+                    <Link className={styles.login} to={user ? '/play/dashboard' : '/login'}>
+                        {user ? 'Przejdź do aplikacji' : 'Zaloguj się'}
+                    </Link>
+                </nav>
             </div>
-            {(isVisible || isDesktop) && <HeaderNavigation />}
         </header>
     );
 };

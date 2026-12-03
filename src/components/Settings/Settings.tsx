@@ -1,7 +1,5 @@
-import Button from 'components/Button/Button';
 import styles from 'components/Settings/Settings.module.scss';
-import Title from 'components/Title/Title';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Context } from 'views/PlayView/PlayView';
 import { SettingsService } from 'services/SettingsService';
 import { UsersService } from 'services/UsersService';
@@ -10,146 +8,170 @@ import useRequiredUser from 'utils/useRequiredUser';
 import ChangePasswordForm from 'components/ChangePasswordForm/ChangePasswordForm';
 import ChangeEmailForm from 'components/ChangeEmailForm/ChangeEmailForm';
 import DeleteAccountForm from 'components/DeleteAccountForm/DeleteAccountForm';
+import { usePlayerPrefs } from 'player/preferences';
+import { LabelMode } from 'components/GuitarNeck/GuitarNeck';
+
+type Tab = 'account' | 'play';
 
 const Settings = () => {
-    const [settingsScreen, setSettingsScreen] = useState('myAccount');
-    const reverseGuitarRef = useRef<HTMLInputElement>(null);
-    const setIsFretboardReversed = useContext(Context)?.setIsFretboardReversed;
-    const [message, setMessage] = useState('');
+    const [tab, setTab] = useState<Tab>('account');
+    const { isFretboardReversed, setIsFretboardReversed } = useContext(Context);
+    const [prefs, updatePrefs] = usePlayerPrefs();
     const user = useRequiredUser();
-    const fretboardService = new SettingsService();
-    const usersService = new UsersService();
     const { refreshUser } = useAuth();
 
-    const handeChangeInterface = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setMessage('Ustawienia zostały zapisane.');
-        fretboardService.saveIsFretboardReversed(e.currentTarget.reverseGuitar.checked);
-    };
-
-    const handleCheckReverseGuitar = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const isChecked = e.target.checked;
-        if (setIsFretboardReversed) {
-            setIsFretboardReversed(isChecked);
-        }
-    };
-
     useEffect(() => {
-        if (settingsScreen === 'playgroundSettings') {
-            const isFretboardReversedUser = fretboardService.loadIsFretboardReversed();
-            if (isFretboardReversedUser) {
-                if (reverseGuitarRef.current) {
-                    reverseGuitarRef.current.checked = isFretboardReversedUser;
-                }
-            }
-        }
-    }, [settingsScreen]);
-
-    useEffect(() => {
-        const updateStats = async () => {
-            await usersService.updateUserStats(user.idUser);
-        };
-        updateStats();
-        refreshUser();
+        new UsersService().updateUserStats(user.idUser).finally(() => refreshUser());
     }, []);
 
-    const myAccountContent = (
-        <div className={styles.accountSettingsWrapper}>
-            <div className={styles.settingsContentLeft}>
-                <Title tag="h4">Informacje o koncie</Title>
-                <ul>
-                    <li>
-                        Nazwa: <span className={styles.lead}>{user.username}</span>
-                    </li>
-                    <li>
-                        Email: <span className={styles.lead}>{user.email}</span>
-                    </li>
-                    <li>
-                        Data założenia konta:{' '}
-                        <span className={styles.lead}>
-                            {new Date(user.created_at).toLocaleString('pl-PL', {
-                                day: '2-digit',
-                                month: '2-digit',
-                                year: 'numeric',
-                            })}
-                        </span>
-                    </li>
-                    <li>
-                        Średnia ocena twoich utworów:{' '}
-                        <span className={styles.lead}>
-                            {Number(user.average_published_song_rating ?? 0).toFixed(2)}
-                        </span>
-                    </li>
-                    <li>
-                        Liczba ocen twoich utworów:{' '}
-                        <span className={styles.lead}>{user.number_of_ratings_received}</span>
-                    </li>
-                </ul>
-            </div>
-            <div className={styles.settingsContentRight}>
-                <Title tag="h4">Zmień hasło</Title>
-                <ChangePasswordForm />
-                <Title tag="h4">Zmień e-mail</Title>
-                <ChangeEmailForm />
-                <Title tag="h4">Usuń konto</Title>
-                <DeleteAccountForm />
-            </div>
-        </div>
-    );
+    const handleReverse = (checked: boolean) => {
+        setIsFretboardReversed(checked);
+        new SettingsService().saveIsFretboardReversed(checked);
+    };
 
-    const mySettingsContent = (
-        <div className={styles.interfaceSettingsWrapper}>
-            <Title tag="h4">Interfejs aplikacji</Title>
-            <div className={styles.gameInterfaceSettingsContent}>
-                <form onSubmit={handeChangeInterface}>
-                    <div className={styles.formGroup}>
-                        <div className={styles.formGroup}>
-                            <input
-                                ref={reverseGuitarRef}
-                                name="reverseGuitar"
-                                type="checkbox"
-                                id="reverseGuitar"
-                                onChange={handleCheckReverseGuitar}
-                            />
-                            <label htmlFor="reverseGuitar">Odwróć gitarę</label>
-                        </div>
-                    </div>
-                    <Button type="submit">Zapisz zmiany</Button>
-                    {message && <p>{message}</p>}
-                </form>
-            </div>
-        </div>
-    );
+    const createdAt = new Date(user.created_at).toLocaleDateString('pl-PL', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
 
     return (
-        <div className={styles.settingsWrapper}>
-            <div className={styles.settingsNav}>
-                <div className={styles.settingsLink}>
-                    <Button
-                        transparent
-                        isActive={settingsScreen === 'myAccount' ? true : false}
-                        onClick={() => {
-                            setSettingsScreen('myAccount');
-                        }}
-                    >
-                        Moje konto
-                    </Button>
-                </div>
-                <div className={styles.settingsLink}>
-                    <Button
-                        transparent
-                        isActive={settingsScreen === 'playgroundSettings' ? true : false}
-                        onClick={() => {
-                            setSettingsScreen('playgroundSettings');
-                        }}
-                    >
-                        Ustawienia rozgrywki
-                    </Button>
-                </div>
+        <div className={styles.wrapper}>
+            <h1 className={styles.title}>Ustawienia</h1>
+            <div className={styles.tabs} role="tablist" aria-label="Sekcje ustawień">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'account'}
+                    className={tab === 'account' ? styles.tabActive : styles.tab}
+                    onClick={() => setTab('account')}
+                >
+                    Konto
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'play'}
+                    className={tab === 'play' ? styles.tabActive : styles.tab}
+                    onClick={() => setTab('play')}
+                >
+                    Gra i gryf
+                </button>
             </div>
-            <div className={styles.settingsContent}>
-                {settingsScreen === 'myAccount' ? myAccountContent : mySettingsContent}
-            </div>
+
+            {tab === 'account' ? (
+                <div className={styles.grid}>
+                    <section className={styles.card}>
+                        <h2 className={styles.cardTitle}>Twoje konto</h2>
+                        <dl className={styles.facts}>
+                            <div>
+                                <dt>Nazwa</dt>
+                                <dd>{user.username}</dd>
+                            </div>
+                            <div>
+                                <dt>E-mail</dt>
+                                <dd>{user.email}</dd>
+                            </div>
+                            <div>
+                                <dt>Konto od</dt>
+                                <dd>{createdAt}</dd>
+                            </div>
+                            <div>
+                                <dt>Średnia ocena Twoich utworów</dt>
+                                <dd>{Number(user.average_published_song_rating ?? 0).toFixed(2)}</dd>
+                            </div>
+                            <div>
+                                <dt>Liczba ocen</dt>
+                                <dd>{user.number_of_ratings_received ?? 0}</dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section className={styles.card}>
+                        <h2 className={styles.cardTitle}>Zmień hasło</h2>
+                        <ChangePasswordForm />
+                    </section>
+                    <section className={styles.card}>
+                        <h2 className={styles.cardTitle}>Zmień e-mail</h2>
+                        <ChangeEmailForm />
+                    </section>
+                    <section className={`${styles.card} ${styles.danger}`}>
+                        <h2 className={styles.cardTitle}>Usuń konto</h2>
+                        <DeleteAccountForm />
+                    </section>
+                </div>
+            ) : (
+                <div className={styles.grid}>
+                    <section className={styles.card}>
+                        <h2 className={styles.cardTitle}>Gryf</h2>
+                        <label className={styles.switchRow}>
+                            <span>
+                                <span className={styles.switchLabel}>Odwróć struny</span>
+                                <span className={styles.switchHint}>
+                                    Wysokie E na górze, jak patrzysz z góry na swoją gitarę.
+                                </span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                className={styles.switch}
+                                checked={isFretboardReversed}
+                                onChange={(e) => handleReverse(e.target.checked)}
+                            />
+                        </label>
+                        <label className={styles.selectRow}>
+                            <span className={styles.switchLabel}>Opisy na nutach</span>
+                            <select
+                                className={styles.select}
+                                value={prefs.labelMode}
+                                onChange={(e) => updatePrefs({ labelMode: e.target.value as LabelMode })}
+                            >
+                                <option value="note">Nazwa dźwięku</option>
+                                <option value="fret">Numer progu</option>
+                                <option value="none">Bez opisu</option>
+                            </select>
+                        </label>
+                    </section>
+                    <section className={styles.card}>
+                        <h2 className={styles.cardTitle}>Odtwarzacz</h2>
+                        <label className={styles.switchRow}>
+                            <span>
+                                <span className={styles.switchLabel}>Pokazuj tabulaturę</span>
+                                <span className={styles.switchHint}>Pasek z tabulaturą pod gryfem.</span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                className={styles.switch}
+                                checked={prefs.showTab}
+                                onChange={(e) => updatePrefs({ showTab: e.target.checked })}
+                            />
+                        </label>
+                        <label className={styles.switchRow}>
+                            <span>
+                                <span className={styles.switchLabel}>Metronom</span>
+                                <span className={styles.switchHint}>Klik na każdą ćwierćnutę.</span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                className={styles.switch}
+                                checked={prefs.metronome}
+                                onChange={(e) => updatePrefs({ metronome: e.target.checked })}
+                            />
+                        </label>
+                        <label className={styles.switchRow}>
+                            <span>
+                                <span className={styles.switchLabel}>Odliczanie przed startem</span>
+                                <span className={styles.switchHint}>Cztery uderzenia, zanim ruszy utwór.</span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                className={styles.switch}
+                                checked={prefs.countIn}
+                                onChange={(e) => updatePrefs({ countIn: e.target.checked })}
+                            />
+                        </label>
+                        <p className={styles.saved}>Zmiany zapisują się od razu.</p>
+                    </section>
+                </div>
+            )}
         </div>
     );
 };

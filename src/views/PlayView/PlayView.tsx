@@ -7,6 +7,10 @@ import { TablatureEditorView } from 'views/TablatureEditorView/TablatureEditorVi
 import Modal from 'components/Modal/Modal';
 import { ModalContext } from 'components/Modal/ModalContext';
 import AppHeader from 'components/AppHeader/AppHeader';
+import SongsLibrary from 'components/SongsLibrary/SongsLibrary';
+import { Settings } from 'components/Settings/Settings';
+import Users from 'components/Users/Users';
+import RequireRole from 'components/PrivateRoute/RequireRole';
 import React from 'react';
 import { SongsProvider } from 'context/SongsContext';
 import { SettingsService } from 'services/SettingsService';
@@ -77,6 +81,25 @@ const PlayView: React.FC = () => {
                             <Route path="guitar/:id" element={<GuitarView />} />
                             <Route path="edit" element={<TablatureEditorView />} />
                             <Route path="edit/:id" element={<TablatureEditorView />} />
+                            <Route path="biblioteka" element={<SongsLibrary />} />
+                            <Route path="ustawienia" element={<Settings />} />
+                            <Route
+                                path="kosz"
+                                element={
+                                    <RequireRole roles={['admin', 'moderator']}>
+                                        <SongsLibrary isShowingDeletedSongs />
+                                    </RequireRole>
+                                }
+                            />
+                            <Route
+                                path="uzytkownicy"
+                                element={
+                                    <RequireRole roles={['admin']}>
+                                        <Users />
+                                    </RequireRole>
+                                }
+                            />
+                            <Route path="*" element={<Navigate to="dashboard" replace />} />
                         </Routes>
                     </main>
                 </div>

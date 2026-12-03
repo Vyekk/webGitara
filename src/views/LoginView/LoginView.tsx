@@ -1,34 +1,28 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import Logo from 'components/Logo/Logo';
-import Section from 'components/Section/Section';
-import loginPageImage from 'assets/login-page-background.webp';
 import styles from 'views/LoginView/LoginView.module.scss';
-import Modal from 'components/Modal/Modal';
 import AuthForm from 'components/Form/AuthForm';
-import Button from 'components/Button/Button';
+import logo from 'assets/webGitaraLogo.png';
+import DecorNeck from 'components/DecorNeck/DecorNeck';
 
-const LoginView = () => {
-    const [incorrectData, setIncorrectData] = useState(false);
-    const authError = (
-        <div className={styles.authError}>
-            <p>Nieprawidłowe dane logowania</p>
-            <p>Aby spróbować jeszcze raz, kliknij przycisk poniżej</p>
-            <Button isDark onClick={() => setIncorrectData(false)}>
-                &lt; Powrót do logowania
-            </Button>
-        </div>
-    );
-
-    return (
-        <Section url={loginPageImage}>
-            <div className={styles.wrapper}>
-                <Logo />
-                <Link to="/"> &lt; wróć do strony głównej</Link>
-                <Modal>{!incorrectData ? <AuthForm /> : authError}</Modal>
+const LoginView = () => (
+    <div className={styles.wrapper}>
+        <div className={styles.formSide}>
+            <Link to="/" className={styles.brand} aria-label="webGitara – strona główna">
+                <img src={logo} alt="" />
+                <span>webGitara</span>
+            </Link>
+            <div className={styles.formBox}>
+                <AuthForm />
             </div>
-        </Section>
-    );
-};
+            <Link to="/" className={styles.back}>
+                Wróć na stronę główną
+            </Link>
+        </div>
+        <div className={styles.stage} aria-hidden="true">
+            <DecorNeck />
+            <p className={styles.quote}>Ćwicz wolno. Graj czysto. Tempo przyjdzie samo.</p>
+        </div>
+    </div>
+);
 
 export default LoginView;

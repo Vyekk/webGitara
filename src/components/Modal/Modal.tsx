@@ -8,11 +8,11 @@ interface IModalProps {
 }
 
 const Modal = forwardRef<HTMLDivElement, IModalProps>(({ children, isMax, onClose }, ref) => (
-    <div ref={ref} className={`${styles.wrapper} ${onClose ? styles.closeableWrapper : ''} ${isMax ? styles.max : ''}`}>
+    <div ref={ref} role={onClose ? 'dialog' : undefined} aria-modal={onClose ? true : undefined} className={`${styles.wrapper} ${onClose ? styles.closeableWrapper : ''} ${isMax ? styles.max : ''}`}>
         {children}
         {onClose && (
-            <button className={styles.closeButton} onClick={onClose}>
-                X
+            <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Zamknij">
+                ✕
             </button>
         )}
     </div>

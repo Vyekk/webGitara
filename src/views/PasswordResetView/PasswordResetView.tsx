@@ -4,8 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Button from 'components/Button/Button';
 import Input from 'components/Input/Input';
 import styles from './PasswordResetView.module.scss';
-import Logo from 'components/Logo/Logo';
-import Section from 'components/Section/Section';
+import logo from 'assets/webGitaraLogo.png';
 import API_URL from 'config';
 
 const PasswordResetView = () => {
@@ -73,11 +72,12 @@ const PasswordResetView = () => {
     };
 
     return (
-        <div className={styles.passwordResetViewWrapper}>
-            <div className={styles.wrapper}>
-                <Section dark>
-                    <Logo />
-                    <div className={styles.container}>
+        <div className={styles.wrapper}>
+            <Link to="/" className={styles.brand} aria-label="webGitara – strona główna">
+                <img src={logo} alt="" />
+                <span>webGitara</span>
+            </Link>
+            <div className={styles.container}>
                         <h2 className={styles.title}>Resetowanie hasła</h2>
                         {step === 'email' && !token && (
                             <form onSubmit={handleSendEmail} className={styles.form}>
@@ -134,8 +134,6 @@ const PasswordResetView = () => {
                                 Wróć do strony głównej
                             </Link>
                         </div>
-                    </div>
-                </Section>
             </div>
         </div>
     );

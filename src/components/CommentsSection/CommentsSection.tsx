@@ -1,9 +1,5 @@
-import Button from 'components/Button/Button';
 import styles from 'components/CommentsSection/CommentsSection.module.scss';
-import SongsLibrary from 'components/SongsLibrary/SongsLibrary';
-import { ModalContext } from 'components/Modal/ModalContext';
-import Title from 'components/Title/Title';
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Song, SongSummary } from 'types';
 import useRequiredUser from 'utils/useRequiredUser';
 import { useSongs } from 'context/SongsContext';
@@ -17,7 +13,6 @@ type CommentsSectionProps = {
 const CommentsSection = ({ song }: CommentsSectionProps) => {
     const [commentedSong, setCommentedSong] = useState<Song | null>(null);
     const [isCommenting, setIsCommenting] = useState(false);
-    const { openModal, setModal } = useContext(ModalContext);
     const { addCommentToSong, deleteCommentFromSong } = useSongs();
     const songsService = new SongsService();
     const user = useRequiredUser();
@@ -31,11 +26,6 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
 
     const handleAddComment = () => {
         setIsCommenting(true);
-    };
-
-    const handleBackToLibrary = () => {
-        setModal(<SongsLibrary />);
-        openModal();
     };
 
     const handleSendComment = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -63,64 +53,60 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
         if (updatedSong) setCommentedSong(updatedSong);
     };
     return (
-        <div className={styles.commentsSectionWrapper}>
-            <div className={styles.commentsTopSectionWraper}>
-                <Button transparent onClick={handleBackToLibrary}>
-                    Wróć do biblioteki
-                </Button>
-                <Title tag="h3">{song.songTitle}</Title>
-                <Button transparent onClick={handleAddComment}>
-                    Dodaj komentarz
-                </Button>
+        <div className={styles.wrapper}>
+            <div className={styles.head}>
+                <div>
+                    <h2 className={styles.title}>{song.songTitle}</h2>
+                    <p className={styles.subtitle}>Komentarze</p>
+                </div>
+                {!isCommenting && (
+                    <button type="button" className={styles.primary} onClick={handleAddComment}>
+                        Dodaj komentarz
+                    </button>
+                )}
             </div>
-            <div className={styles.commentsWrapper}>
-                {isCommenting && (
-                    <div className={styles.commentFormWrapper}>
-                        <form onSubmit={handleSendComment} className={styles.commentForm}>
-                            <Title tag="h4" orange>
-                                Dodaj komentarz
-                            </Title>
-                            <textarea
-                                maxLength={100}
-                                title="commmentContent"
-                                name="commentContent"
-                                className={styles.commentTextArea}
-                                placeholder="Wpisz komentarz (max 100 znaków)"
-                                required
-                            ></textarea>
-                            <div className={styles.addCommentButtonsWrapper}>
-                                <Button type="submit">Wyślij</Button>
-                                <Button isDark onClick={() => setIsCommenting(false)}>
-                                    Anuluj
-                                </Button>
-                            </div>
-                        </form>
+            {isCommenting && (
+                <form onSubmit={handleSendComment} className={styles.form}>
+                    <label className={styles.label}>
+                        Twój komentarz (do 100 znaków)
+                        <textarea maxLength={100} name="commentContent" className={styles.textarea} required autoFocus />
+                    </label>
+                    <div className={styles.formButtons}>
+                        <button type="submit" className={styles.primary}>
+                            Wyślij
+                        </button>
+                        <button type="button" className={styles.secondary} onClick={() => setIsCommenting(false)}>
+                            Anuluj
+                        </button>
                     </div>
-                )}
-                <Title tag="h4" orange>
-                    Komentarze
-                </Title>
-                {commentedSong && !commentedSong.comments?.length && (
-                    <div className={styles.noComments}>Brak komentarzy</div>
-                )}
-                {commentedSong?.comments?.map((comment, index) => (
-                    <div className={styles.commentContainer} key={index}>
-                        <div className={styles.comment}>
-                            <div className={styles.commentContent}>{comment.content}</div>
-                            <div className={styles.commentAuthor}>{comment.author.username}</div>
-                            <div
-                                className={`${styles.deleteCommentButton} ${
-                                    user.idUser === comment.author.idUser || canModerate ? styles.show : ''
-                                }`}
+                </form>
+            )}
+            {commentedSong && !commentedSong.comments?.length && (
+                <p className={styles.empty}>Nikt jeszcze nie skomentował tego utworu. Napisz pierwszy komentarz.</p>
+            )}
+            <ul className={styles.list}>
+                {commentedSong?.comments?.map((comment) => (
+                    <li className={styles.comment} key={comment.idComment}>
+                        <span className={styles.avatar} aria-hidden="true">
+                            {comment.author.username.slice(0, 1).toUpperCase()}
+                        </span>
+                        <div className={styles.body}>
+                            <span className={styles.author}>{comment.author.username}</span>
+                            <p className={styles.content}>{comment.content}</p>
+                        </div>
+                        {(user.idUser === comment.author.idUser || canModerate) && (
+                            <button
+                                type="button"
+                                className={styles.delete}
+                                aria-label={`Usuń komentarz użytkownika ${comment.author.username}`}
                                 onClick={() => handleDeleteComment(comment.idComment)}
                             >
-                                X
-                            </div>
-                        </div>
-                        <div className={styles.commentAuthorAvatar}></div>
-                    </div>
+                                Usuń
+                            </button>
+                        )}
+                    </li>
                 ))}
-            </div>
+            </ul>
         </div>
     );
 };

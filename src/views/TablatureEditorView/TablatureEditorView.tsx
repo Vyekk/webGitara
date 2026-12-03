@@ -2,7 +2,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Button from 'components/Button/Button';
 import Input from 'components/Input/Input';
 import TablatureEditor from 'components/TablatureEditor/TablatureEditor';
-import Title from 'components/Title/Title';
 import styles from 'views/TablatureEditorView/TablatureEditorView.module.scss';
 import { ReactNode, useContext, useEffect, useState } from 'react';
 import { Song, TablatureActiveLineColumn, InfoMessage } from 'types';
@@ -15,6 +14,11 @@ import { convertTablatureToFormData } from 'utils/tablatureConverters';
 import { useSongs } from 'context/SongsContext';
 import useRequiredUser from 'utils/useRequiredUser';
 import { SongsService } from 'services/SongsService';
+
+const CHORD_NAMES = [
+    'A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G',
+    'Am', 'Am#', 'Bm', 'Cm', 'Cm#', 'Dm', 'Dm#', 'Em', 'Fm', 'Fm#', 'Gm', 'Gm#',
+];
 
 const TablatureEditorView = () => {
     const [song, setSong] = useState<Song | null>(null);
@@ -295,17 +299,15 @@ const TablatureEditorView = () => {
     }, [selectedVersion, song, getSongHistoryVersion]);
 
     return (
-        <div className={styles.tablatureEditorViewWrapper}>
-            <div className={styles.textContentWrapper}>
-                <div className={styles.linkWrapper}>
-                    <Link to="/play/dashboard"> &lt; powrót do dashboard</Link>
-                </div>
-                <Title>
-                    {`${!song ? 'Tworzenie utworu' : 'Edycja utworu '}`}
-                    {song ? `"${song.songTitle}"` : ''}
-                </Title>
-                <form onSubmit={handleSaveSong}>
-                    <div className={styles.inputsWrapper}>
+        <div className={styles.wrapper}>
+            <div className={styles.head}>
+                <Link className={styles.back} to="/play/biblioteka">
+                    Wróć do biblioteki
+                </Link>
+                <h1 className={styles.title}>{song ? `Edycja: ${song.songTitle}` : 'Nowy utwór'}</h1>
+            </div>
+            <form onSubmit={handleSaveSong} className={styles.form}>
+                <section className={styles.meta} aria-label="Dane utworu">
                         <div className={styles.inputWrapper}>
                             <label htmlFor="songName">Nazwa utworu</label>
                             <Input
@@ -325,7 +327,7 @@ const TablatureEditorView = () => {
                             </Input>
                         </div>
                         <div className={styles.inputWrapper}>
-                            <label htmlFor="bpm">Bpm</label>
+                            <label htmlFor="bpm">Tempo (BPM)</label>
                             <Input
                                 name="bpm"
                                 id="bpm"
@@ -353,7 +355,7 @@ const TablatureEditorView = () => {
                             </select>
                         </div>
                         <div className={styles.inputWrapper}>
-                            <label htmlFor="importTablature">Importuj tabulaturę (JSON)</label>
+                            <label htmlFor="importTablature">Import z pliku JSON</label>
                             <div>
                                 <Input
                                     type="file"
@@ -385,7 +387,59 @@ const TablatureEditorView = () => {
                                 />
                             </div>
                         </div>
+                </section>
+
+                <section className={styles.toolbar} aria-label="Narzędzia tabulatury">
+                    <div className={styles.toolGroup}>
+                        <span className={styles.toolLabel}>Akord</span>
+                        <select
+                            className={styles.select}
+                            aria-label="Wybierz akord"
+                            value={selectedChord}
+                            onChange={(e) => setSelectedChord(e.target.value)}
+                        >
+                            {CHORD_NAMES.map((name) => (
+                                <option key={name} value={name}>
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                        <button type="button" className={styles.tool} onClick={handleInsertChord}>
+                            Wstaw
+                        </button>
                     </div>
+                    <div className={styles.toolGroup}>
+                        <span className={styles.toolLabel}>Rytm</span>
+                        <select
+                            className={`${styles.select} ${styles.durationSelect}`}
+                            aria-label="Wartość rytmiczna"
+                            value={duration}
+                            onChange={(e) => setDuration(e.target.value)}
+                        >
+                            <option value="𝅝">𝅝</option>
+                            <option value="𝅗𝅥">𝅗𝅥</option>
+                            <option value="♩">♩</option>
+                            <option value="♪">♪</option>
+                            <option value="𝅘𝅥𝅯">𝅘𝅥𝅯</option>
+                            <option value="𝅘𝅥𝅰">𝅘𝅥𝅰</option>
+                            <option value="𝅘𝅥𝅱">𝅘𝅥𝅱</option>
+                        </select>
+                        <button type="button" className={styles.tool} onClick={handleSetDuration}>
+                            Ustaw
+                        </button>
+                    </div>
+                    <div className={styles.toolGroup}>
+                        <button type="button" className={styles.tool} onClick={handleInsertBarline}>
+                            Kreska taktowa
+                        </button>
+                        <button type="button" className={styles.tool} onClick={handleClearTabColumn}>
+                            Wyczyść kolumnę
+                        </button>
+                    </div>
+                    <p className={styles.toolHint}>Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie.</p>
+                </section>
+
+                <div className={styles.lines}>
                     {Array.from({ length: numberOfTablatureLines }, (_, i) => (
                         <TablatureEditor
                             key={`tablature-line-${i + 1}`}
@@ -403,75 +457,22 @@ const TablatureEditorView = () => {
                             setFormDataDuration={setFormDataDuration}
                         />
                     ))}
-                    <div className={styles.buttonsWrapper}>
-                        <Button type="submit">{song ? 'Edytuj utwór' : 'Zapisz utwór'}</Button>
+                </div>
+                <div className={styles.lineButtons}>
+                    <button type="button" className={styles.tool} onClick={handleAddLine}>
+                        Dodaj linię
+                    </button>
+                    {numberOfTablatureLines > 1 && (
+                        <button type="button" className={styles.tool} onClick={handleRemoveLine}>
+                            Usuń ostatnią linię
+                        </button>
+                    )}
+                </div>
 
-                        <div className={styles.tablatureEditButtonsWrapper}>
-                            <select title="Wybierz akord" onChange={(e) => setSelectedChord(e.target.value)}>
-                                <option value="A">A</option>
-                                <option value="A#">A#</option>
-                                <option value="B">B</option>
-                                <option value="C">C</option>
-                                <option value="C#">C#</option>
-                                <option value="D">D</option>
-                                <option value="D#">D#</option>
-                                <option value="E">E</option>
-                                <option value="F">F</option>
-                                <option value="F#">F#</option>
-                                <option value="G">G</option>
-                                <option value="Am">Am</option>
-                                <option value="Am#">Am#</option>
-                                <option value="Bm">Bm</option>
-                                <option value="Cm">Cm</option>
-                                <option value="Cm#">Cm#</option>
-                                <option value="Dm">Dm</option>
-                                <option value="Dm#">Dm#</option>
-                                <option value="Em">Em</option>
-                                <option value="Fm">Fm</option>
-                                <option value="Fm#">Fm#</option>
-                                <option value="Gm">Gm</option>
-                                <option value="Gm#">Gm#</option>
-                            </select>
-                            <Button type="button" onClick={handleInsertChord}>
-                                Wstaw akord
-                            </Button>
-                            <Button type="button" onClick={handleClearTabColumn}>
-                                Czyść
-                            </Button>
-                            <Button type="button" onClick={handleInsertBarline}>
-                                |
-                            </Button>
-                            <select
-                                className={styles.durationSelect}
-                                title="Wstaw rytm"
-                                value={duration}
-                                onChange={(e) => setDuration(e.target.value)}
-                            >
-                                <option value="𝅝">𝅝</option>
-                                <option value="𝅗𝅥">𝅗𝅥</option>
-                                <option value="♩">♩</option>
-                                <option value="♪">♪</option>
-                                <option value="𝅘𝅥𝅯">𝅘𝅥𝅯</option>
-                                <option value="𝅘𝅥𝅰">𝅘𝅥𝅰</option>
-                                <option value="𝅘𝅥𝅱">𝅘𝅥𝅱</option>
-                            </select>
-                            <Button type="button" onClick={handleSetDuration}>
-                                Ustaw rytm
-                            </Button>
-                        </div>
-                        <div className={styles.tablatureAddLineButtonsWrapper}>
-                            {numberOfTablatureLines > 1 && (
-                                <Button type="button" onClick={handleRemoveLine}>
-                                    Usuń linie
-                                </Button>
-                            )}
-                            <Button type="button" onClick={handleAddLine}>
-                                Dodaj linie
-                            </Button>
-                        </div>
-                    </div>
-                </form>
-            </div>
+                <div className={styles.saveBar}>
+                    <Button type="submit">{song ? 'Zapisz zmiany' : 'Zapisz utwór'}</Button>
+                </div>
+            </form>
         </div>
     );
 };
