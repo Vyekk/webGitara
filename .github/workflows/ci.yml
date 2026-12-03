@@ -15,16 +15,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # TYMCZASOWO: po zmianie zależności (przejście na Vite) package-lock.json powstaje w CI
-      - name: Instalacja
-        run: |
-          if ! npm ci --no-audit --no-fund; then
-            echo "::warning::package-lock.json nie pasuje do package.json, generuję nowy"
-            rm -rf node_modules package-lock.json
-            npm install --no-audit --no-fund
-          fi
-      - name: Wygenerowany package-lock.json (tymczasowo, do skopiowania)
-        run: echo "LOCKB64:$(gzip -9c package-lock.json | base64 -w0)"
+      - run: npm ci --no-audit --no-fund
       - name: Sprawdzenie typów
         run: npm run typecheck
       - name: ESLint i Prettier
