@@ -13,7 +13,7 @@ export default defineConfig({
     resolve: {
         // Importy względem src (np. 'components/Button/Button'), tak jak przy baseUrl w tsconfig.
         alias: [
-            { find: /^(components|views|utils|services|context|hooks|assets)\//, replacement: `${src}/$1/` },
+            { find: /^(components|views|utils|services|context|hooks|assets|player)\//, replacement: `${src}/$1/` },
             { find: /^(config|types)$/, replacement: `${src}/$1` },
             { find: /^index\.scss$/, replacement: `${src}/index.scss` },
         ],

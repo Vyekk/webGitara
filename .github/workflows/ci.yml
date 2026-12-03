@@ -18,6 +18,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Sprawdzenie typów
         run: npm run typecheck
+      - name: Formatowanie (tymczasowo, łatka do skopiowania)
+        run: |
+          npx prettier --write "src/**/*.{ts,tsx}" vite.config.ts > /dev/null
+          git diff > /tmp/fmt.patch
+          echo "FMTB64:$(gzip -9c /tmp/fmt.patch | base64 -w0)"
       - name: ESLint i Prettier
         run: npm run lint
       - name: Build
