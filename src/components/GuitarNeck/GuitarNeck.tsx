@@ -35,7 +35,15 @@ const THICKNESS = [1.4, 1.8, 2.3, 2.8, 3.4, 4];
 // W trybie „cały gryf” zwężamy jeszcze łagodniej, bo wysokie progi na telefonie są i tak wąskie.
 const fretSize = (fret: number, fit = false) => Math.pow(2, (-(fret - 1) / 12) * (fit ? 0.35 : 0.6));
 
-const GuitarNeck = ({ current, next, orientation, labelMode, thinStringOnTop, fit = false, highway }: GuitarNeckProps) => {
+const GuitarNeck = ({
+    current,
+    next,
+    orientation,
+    labelMode,
+    thinStringOnTop,
+    fit = false,
+    highway,
+}: GuitarNeckProps) => {
     const scrollerRef = useRef<HTMLDivElement>(null);
     const vertical = orientation === 'vertical';
 
