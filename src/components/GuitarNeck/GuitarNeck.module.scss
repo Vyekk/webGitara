@@ -201,3 +201,42 @@
         border-width: 1.5px;
     }
 }
+
+// Kropki (inkrustacje) między strunami, pod strunami i nutami.
+.inlay {
+    pointer-events: none;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    i {
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #f3eee4, #b9b2a5);
+        opacity: 0.55;
+    }
+}
+
+.horizontal .inlay {
+    flex-direction: column;
+}
+
+.inlayDouble {
+    justify-content: space-evenly;
+}
+
+.horizontal .inlayDouble {
+    padding: 18% 0;
+}
+
+.vertical .inlayDouble {
+    padding: 0 18%;
+}
+
+.fit .inlay i {
+    width: 9px;
+    height: 9px;
+}

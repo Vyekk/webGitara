@@ -52,14 +52,14 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
                   .join(' ')}`,
           }
         : fit
-          ? {
-                gridTemplateColumns: `22px 30px ${tracks}`,
-                gridTemplateRows: `repeat(${STRINGS.length}, minmax(0, 1fr)) 18px`,
-            }
-          : {
-                gridTemplateColumns: `32px 48px ${tracks}`,
-                gridTemplateRows: `repeat(${STRINGS.length}, 42px) 26px`,
-            };
+        ? {
+              gridTemplateColumns: `22px 30px ${tracks}`,
+              gridTemplateRows: `repeat(${STRINGS.length}, minmax(0, 1fr)) 18px`,
+          }
+        : {
+              gridTemplateColumns: `32px 48px ${tracks}`,
+              gridTemplateRows: `repeat(${STRINGS.length}, 42px) 26px`,
+          };
 
     // Gryf sam podjeżdża tak, żeby bieżąca nuta była widoczna (na telefonie i węższych ekranach).
     const focusFret = currentNotes.length ? Math.max(...currentNotes.map((n) => n.guitarFret)) : null;
@@ -103,6 +103,23 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
             }
         >
             <div className={styles.neck} style={gridStyle}>
+                {/* Kropki na gryfie jak na prawdziwej gitarze: 3, 5, 7, 9, 15, 17, 19, 21, podwójne na 12 i 24.
+                    Są pierwsze w kodzie, więc struny i nuty rysują się nad nimi. */}
+                {[...SINGLE_MARKS, ...DOUBLE_MARKS].map((f) => (
+                    <span
+                        key={`inlay-${f}`}
+                        className={`${styles.inlay} ${DOUBLE_MARKS.includes(f) ? styles.inlayDouble : ''}`}
+                        style={
+                            vertical
+                                ? { gridColumn: `2 / span ${STRINGS.length}`, gridRow: f + 2 }
+                                : { gridRow: `1 / span ${STRINGS.length}`, gridColumn: f + 2 }
+                        }
+                        aria-hidden="true"
+                    >
+                        <i />
+                        {DOUBLE_MARKS.includes(f) && <i />}
+                    </span>
+                ))}
                 {stringOrder.map((s, pos) => {
                     const active = activeStrings.has(s.number);
                     const vars = {
