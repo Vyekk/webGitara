@@ -10,6 +10,7 @@ import GuitarChords from 'utils/guitarChords';
 import { ChordPosition } from 'types';
 import { convertFormDataToTablature, convertFormDataWithPositions, TabPosition } from 'utils/tablatureConverters';
 import { usePlayer } from 'player/usePlayer';
+import { Context } from 'views/PlayView/PlayView';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons';
 import { ModalContext } from 'components/Modal/ModalContext';
@@ -66,6 +67,7 @@ const TablatureEditorView = () => {
     const { openModal, setModal } = useContext(ModalContext);
     const [formData, setFormData] = useState<Record<string, string>>({});
     const [formDataDuration, setFormDataDuration] = useState<Record<string, string>>({});
+    const { thinStringOnTop } = useContext(Context);
 
     // Odsłuch: gramy migawkę tabulatury z chwili kliknięcia, żeby edycja w trakcie nie przerywała grania.
     const [preview, setPreview] = useState<{ tablature: Tablature; positions: TabPosition[] } | null>(null);
@@ -505,6 +507,7 @@ const TablatureEditorView = () => {
                         <TablatureEditor
                             key={`tablature-line-${i + 1}`}
                             numberOfStrings={6}
+                            isReversed={!thinStringOnTop}
                             insertChordPositions={insertChordPositions}
                             insertColumnDuration={insertColumnDuration}
                             activeColumn={activeColumn}

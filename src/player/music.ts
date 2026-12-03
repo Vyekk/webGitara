@@ -18,7 +18,7 @@ export const NUMBER_OF_FRETS = 24;
 
 // Struny od 1 (wysokie E) do 6 (niskie E): dźwięk pustej struny w MIDI i nazwa.
 export const STRINGS = [
-    { number: 1, name: 'E', midi: 64 },
+    { number: 1, name: 'e', midi: 64 },
     { number: 2, name: 'H', midi: 59 },
     { number: 3, name: 'G', midi: 55 },
     { number: 4, name: 'D', midi: 50 },

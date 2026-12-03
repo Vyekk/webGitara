@@ -34,7 +34,7 @@ const isTyping = (target: EventTarget | null) =>
 const GuitarView = () => {
     const location = useLocation();
     const [searchParams] = useSearchParams();
-    const { isFretboardReversed } = useContext(Context);
+    const { thinStringOnTop, setThinStringOnTop } = useContext(Context);
     const [song, setSong] = useState<Song | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [toolsOpen, setToolsOpen] = useState(false);
@@ -263,6 +263,14 @@ const GuitarView = () => {
                 <button
                     type="button"
                     className={styles.toggle}
+                    onClick={() => setThinStringOnTop(!thinStringOnTop)}
+                    title="Zmień układ strun na gryfie i w tabulaturze"
+                >
+                    {thinStringOnTop ? 'Cienka struna na górze' : 'Gruba struna na górze'}
+                </button>
+                <button
+                    type="button"
+                    className={styles.toggle}
                     aria-pressed={prefs.showTab}
                     onClick={() => setPrefs({ showTab: !prefs.showTab })}
                 >
@@ -332,7 +340,7 @@ const GuitarView = () => {
                     orientation="horizontal"
                     fit={isPhoneLandscape}
                     labelMode={prefs.labelMode}
-                    flipped={isFretboardReversed}
+                    thinStringOnTop={thinStringOnTop}
                     highway={
                         prefs.showHighway
                             ? {
@@ -360,6 +368,7 @@ const GuitarView = () => {
                         loop={player.loop}
                         onSeek={player.seek}
                         onSelectLoop={player.setLoop}
+                        thinStringOnTop={thinStringOnTop}
                     />
                 </section>
             )}

@@ -37,7 +37,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
     setFormDataDuration,
     playingColumn = null,
 }) => {
-    const stringsLabels = ['E', 'A', 'D', 'G', 'H', 'E'];
+    const stringsLabels = ['E', 'A', 'D', 'G', 'H', 'e'];
     const tablatureColumnNumber = activeColumn?.tablatureColumnNumber ?? null;
     const tablatureLineNumber = activeColumn?.tablatureLineNumber ?? null;
 

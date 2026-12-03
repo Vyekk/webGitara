@@ -11,8 +11,9 @@ interface GuitarNeckProps {
     next: TabNote[] | undefined;
     orientation: 'horizontal' | 'vertical';
     labelMode: LabelMode;
-    // Poziomo: true = wysokie E na górze (jak w tabulaturze). Pionowo: lustro dla leworęcznych.
-    flipped: boolean;
+    // true = cienka struna e na górze (jak w tabulaturze), false = gruba E na górze (widok z góry na gitarę).
+    // Pionowo: true = cienka struna po lewej.
+    thinStringOnTop: boolean;
     // Cały gryf na szerokość ekranu, bez przewijania (telefon obrócony na bok).
     fit?: boolean;
     // Dane do pasa nadchodzących nut nad gryfem (tylko w poziomie). Brak = bez pasa.
@@ -34,7 +35,7 @@ const THICKNESS = [1.4, 1.8, 2.3, 2.8, 3.4, 4];
 // W trybie „cały gryf” zwężamy jeszcze łagodniej, bo wysokie progi na telefonie są i tak wąskie.
 const fretSize = (fret: number, fit = false) => Math.pow(2, (-(fret - 1) / 12) * (fit ? 0.35 : 0.6));
 
-const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = false, highway }: GuitarNeckProps) => {
+const GuitarNeck = ({ current, next, orientation, labelMode, thinStringOnTop, fit = false, highway }: GuitarNeckProps) => {
     const scrollerRef = useRef<HTMLDivElement>(null);
     const vertical = orientation === 'vertical';
 
@@ -43,9 +44,8 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
     const activeStrings = new Set(currentNotes.map((n) => n.guitarString));
     const nextStrings = new Set(nextNotes.map((n) => n.guitarString));
 
-    // Kolejność strun na ekranie. Poziomo domyślnie niskie E na górze (widok gitarzysty na własny gryf),
-    // pionowo niskie E po lewej (jak na diagramach akordów).
-    const stringOrder = useMemo(() => (flipped ? STRINGS : [...STRINGS].reverse()), [flipped]);
+    // Kolejność strun na ekranie według ustawienia „Układ strun” (to samo w tabulaturze i edytorze).
+    const stringOrder = useMemo(() => (thinStringOnTop ? STRINGS : [...STRINGS].reverse()), [thinStringOnTop]);
 
     const frets = Array.from({ length: NUMBER_OF_FRETS + 1 }, (_, f) => f);
     const tracks = frets

@@ -11,10 +11,13 @@ interface TabStripProps {
     onSeek: (index: number) => void;
     // Shift + kliknięcie: pętla od bieżącego kroku do klikniętego.
     onSelectLoop: (range: LoopRange) => void;
+    // Ten sam układ strun co na gryfie: true = cienka struna e na górze.
+    thinStringOnTop: boolean;
 }
 
-// Tabulatura pod gryfem: wysokie E na górze (jak w każdej tabulaturze), kursor jedzie z odtwarzaniem.
-const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop }: TabStripProps) => {
+// Tabulatura pod gryfem w tym samym układzie strun co gryf; kursor jedzie z odtwarzaniem.
+const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop, thinStringOnTop }: TabStripProps) => {
+    const strings = thinStringOnTop ? STRINGS : [...STRINGS].reverse();
     const scrollerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -29,13 +32,13 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop }: TabStripProps)
     return (
         <div className={styles.wrapper}>
             <div className={styles.names} aria-hidden="true">
-                {STRINGS.map((s) => (
+                {strings.map((s) => (
                     <span key={s.number}>{s.name}</span>
                 ))}
             </div>
             <div ref={scrollerRef} className={styles.scroller}>
                 <div className={styles.lines} aria-hidden="true">
-                    {STRINGS.map((s) => (
+                    {strings.map((s) => (
                         <span key={s.number} />
                     ))}
                 </div>
@@ -60,7 +63,7 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop }: TabStripProps)
                                 }
                             }}
                         >
-                            {STRINGS.map((s) => {
+                            {strings.map((s) => {
                                 const n = notes.find((x) => x.guitarString === s.number);
                                 return (
                                     <span

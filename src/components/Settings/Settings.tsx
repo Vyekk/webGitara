@@ -1,7 +1,6 @@
 import styles from 'components/Settings/Settings.module.scss';
 import { useContext, useEffect, useState } from 'react';
 import { Context } from 'views/PlayView/PlayView';
-import { SettingsService } from 'services/SettingsService';
 import { UsersService } from 'services/UsersService';
 import { useAuth } from 'context/AuthContext';
 import useRequiredUser from 'utils/useRequiredUser';
@@ -15,7 +14,7 @@ type Tab = 'account' | 'play';
 
 const Settings = () => {
     const [tab, setTab] = useState<Tab>('account');
-    const { isFretboardReversed, setIsFretboardReversed } = useContext(Context);
+    const { thinStringOnTop, setThinStringOnTop } = useContext(Context);
     const [prefs, updatePrefs] = usePlayerPrefs();
     const user = useRequiredUser();
     const { refreshUser } = useAuth();
@@ -23,11 +22,6 @@ const Settings = () => {
     useEffect(() => {
         new UsersService().updateUserStats(user.idUser).finally(() => refreshUser());
     }, []);
-
-    const handleReverse = (checked: boolean) => {
-        setIsFretboardReversed(checked);
-        new SettingsService().saveIsFretboardReversed(checked);
-    };
 
     const createdAt = new Date(user.created_at).toLocaleDateString('pl-PL', {
         day: 'numeric',
@@ -103,20 +97,39 @@ const Settings = () => {
                 <div className={styles.grid}>
                     <section className={styles.card}>
                         <h2 className={styles.cardTitle}>Gryf</h2>
-                        <label className={styles.switchRow}>
-                            <span>
-                                <span className={styles.switchLabel}>Odwróć struny</span>
-                                <span className={styles.switchHint}>
-                                    Wysokie E na górze, jak patrzysz z góry na swoją gitarę.
+                        <fieldset className={styles.layout}>
+                            <legend className={styles.switchLabel}>Układ strun</legend>
+                            <p className={styles.switchHint}>
+                                Dotyczy gryfu, tabulatury i edytora. Kolory strun są zawsze te same: gruba E czerwona,
+                                cienka e fioletowa.
+                            </p>
+                            <label className={styles.layoutOption}>
+                                <input
+                                    type="radio"
+                                    name="stringsLayout"
+                                    checked={thinStringOnTop}
+                                    onChange={() => setThinStringOnTop(true)}
+                                />
+                                <span>
+                                    <span className={styles.optionName}>Cienka struna (e) na górze</span>
+                                    <span className={styles.switchHint}>Jak w klasycznej tabulaturze.</span>
                                 </span>
-                            </span>
-                            <input
-                                type="checkbox"
-                                className={styles.switch}
-                                checked={isFretboardReversed}
-                                onChange={(e) => handleReverse(e.target.checked)}
-                            />
-                        </label>
+                            </label>
+                            <label className={styles.layoutOption}>
+                                <input
+                                    type="radio"
+                                    name="stringsLayout"
+                                    checked={!thinStringOnTop}
+                                    onChange={() => setThinStringOnTop(false)}
+                                />
+                                <span>
+                                    <span className={styles.optionName}>Gruba struna (E) na górze</span>
+                                    <span className={styles.switchHint}>
+                                        Jak widzisz gryf, kiedy patrzysz z góry na swoją gitarę.
+                                    </span>
+                                </span>
+                            </label>
+                        </fieldset>
                         <label className={styles.selectRow}>
                             <span className={styles.switchLabel}>Opisy na nutach</span>
                             <select

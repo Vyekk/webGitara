@@ -15,15 +15,16 @@ import React from 'react';
 import { SongsProvider } from 'context/SongsContext';
 import { SettingsService } from 'services/SettingsService';
 interface ContextType {
-    isFretboardReversed: boolean;
-    setIsFretboardReversed: React.Dispatch<React.SetStateAction<boolean>>;
+    // Układ strun w całej aplikacji: true = cienka struna e na górze (jak w tabulaturze).
+    thinStringOnTop: boolean;
+    setThinStringOnTop: (value: boolean) => void;
     songBpm: number;
     setSongBpm: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export const Context = React.createContext<ContextType>({
-    isFretboardReversed: false,
-    setIsFretboardReversed: () => void 0,
+    thinStringOnTop: true,
+    setThinStringOnTop: () => void 0,
     songBpm: 120,
     setSongBpm: () => void 0,
 });
@@ -32,16 +33,13 @@ const PlayView: React.FC = () => {
     const { isModalOpen, closeModal, modalContent } = useContext(ModalContext);
     const toolbarRef = useRef<HTMLElement | null>(null);
     const modalRef = useRef<HTMLDivElement | null>(null);
-    const [isFretboardReversed, setIsFretboardReversed] = useState(false);
+    const [thinStringOnTop, setThinStringOnTopState] = useState(() => new SettingsService().loadThinStringOnTop());
     const [songBpm, setSongBpm] = useState(120);
-    const settingsService = new SettingsService();
 
-    useEffect(() => {
-        const isFretboardReversedUser = settingsService.loadIsFretboardReversed();
-        if (isFretboardReversedUser) {
-            setIsFretboardReversed(isFretboardReversedUser);
-        }
-    }, []);
+    const setThinStringOnTop = (value: boolean) => {
+        setThinStringOnTopState(value);
+        new SettingsService().saveThinStringOnTop(value);
+    };
 
     useEffect(() => {
         if (!isModalOpen || !closeModal) return;
@@ -65,7 +63,7 @@ const PlayView: React.FC = () => {
 
     return (
         <SongsProvider>
-            <Context.Provider value={{ isFretboardReversed, setIsFretboardReversed, songBpm, setSongBpm }}>
+            <Context.Provider value={{ thinStringOnTop, setThinStringOnTop, songBpm, setSongBpm }}>
                 <div className={styles.app}>
                     <AppHeader ref={toolbarRef} />
                     {isModalOpen && (
