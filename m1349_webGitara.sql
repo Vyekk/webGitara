@@ -303,15 +303,15 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`idUser`, `username`, `password_hash`, `email`, `isActivated`, `created_at`, `average_published_song_rating`, `number_of_ratings_received`) VALUES
-('273cde2e-19fb-4d8f-956b-56b0e0136cfb', 'nowyTest', '$2b$10$PCSoBI6cp6TCNTCxGsb2VuTrF4cmuh5Cfck6c0H/7X.PP9t7J7w1y', 'effi@spoko.pl', 0, '2025-08-31 18:46:38', 0.00, 0),
-('39e32ed8-21dd-498f-b4f5-78a7e4e0ad7a', 'nowaTest', '$2b$10$2zW6g53XOzOiNdPEaz9x9uCxN4dmVv34FslRUhptdbR8NSyjwhRVe', 'koluchkon@gmail.com', 1, '2025-08-31 18:47:00', 0.00, 0),
-('535f57c9-2888-49a1-a120-3c5b34803238', 'moderator', '$2b$10$zfQqyLorRCWln12KinJgJenuJLjZ.1rfvDgfw9We0pacI2B4w5AAe', 'strange2409@gmail.com', 1, '2025-07-06 16:01:19', 0.00, 0),
-('661879bd-3323-424a-bd81-7e9d37b309d7', 'konrad', '$2b$10$AIgAFdF2jfPvB7vlIM6ihuUl9yKwm0UT390TAUixtbXn/zC34CuJC', 'konradkoluch1999@gmail.com', 1, '2025-07-21 23:26:05', 0.00, 0),
-('b58597f1-20a8-4e91-ad5f-0e79a8f220af', 'admin', '$2b$10$ulSzO78yKbZiV7uI4UhUPOLSJodftcQK/x5V.Qx2Dm4BMuJrBzO3O', 'admin@admin.pl', 1, '2025-06-15 22:07:25', 3.00, 2),
-('cc14faa5-6e6f-4369-99cb-13e7dba88a70', 'pgago', '$2b$10$X7PDPSFLK9AOWvlyBA6RZeZA6ZHDWaQSfF8kb4yRNT1kqYEJv0tb2', 'pgago@pjwstk.edu.pl', 1, '2025-08-25 06:35:53', 0.00, 0),
-('d666d9be-bf48-497c-8a81-6fdd7491a81f', 'konradkol', '$2b$10$/BmLBs37YA0FWGjey6gBz.S9bMlsKLnap8ZHO/QsJy4w1cNwAg842', 's20699@pjwstk.edu.pl', 1, '2025-09-06 23:55:44', 0.00, 0),
-('e0c1c3cc-126d-498f-b304-0c506e9dfabf', 'woj99', '$2b$10$00KA.gg.DaJMb/CC7W.ceu/X5hKjwlKMJpypwWkz8PTsf6uppv4Gi', 'woj-70@tlen.pl', 1, '2025-08-31 21:54:30', 0.00, 0),
-('ed0d1939-0179-4969-bce5-71adaedfd9e5', 'uzytkownik', '$2b$10$7IE4JbDIFrlKkgzhPR0iF.9g5B4r2ZvTLDp7QdLxr4GwU2ruQamFO', 'uzytkownik@uzytkownik.pl', 1, '2025-06-15 22:15:34', 3.25, 4);
+('273cde2e-19fb-4d8f-956b-56b0e0136cfb', 'nowyTest', '$2b$10$PCSoBI6cp6TCNTCxGsb2VuTrF4cmuh5Cfck6c0H/7X.PP9t7J7w1y', 'nowytest@example.com', 0, '2025-08-31 18:46:38', 0.00, 0),
+('39e32ed8-21dd-498f-b4f5-78a7e4e0ad7a', 'nowaTest', '$2b$10$2zW6g53XOzOiNdPEaz9x9uCxN4dmVv34FslRUhptdbR8NSyjwhRVe', 'nowatest@example.com', 1, '2025-08-31 18:47:00', 0.00, 0),
+('535f57c9-2888-49a1-a120-3c5b34803238', 'moderator', '$2b$10$zfQqyLorRCWln12KinJgJenuJLjZ.1rfvDgfw9We0pacI2B4w5AAe', 'moderator@example.com', 1, '2025-07-06 16:01:19', 0.00, 0),
+('661879bd-3323-424a-bd81-7e9d37b309d7', 'konrad', '$2b$10$AIgAFdF2jfPvB7vlIM6ihuUl9yKwm0UT390TAUixtbXn/zC34CuJC', 'konrad@example.com', 1, '2025-07-21 23:26:05', 0.00, 0),
+('b58597f1-20a8-4e91-ad5f-0e79a8f220af', 'admin', '$2b$10$ulSzO78yKbZiV7uI4UhUPOLSJodftcQK/x5V.Qx2Dm4BMuJrBzO3O', 'admin@example.com', 1, '2025-06-15 22:07:25', 3.00, 2),
+('cc14faa5-6e6f-4369-99cb-13e7dba88a70', 'pgago', '$2b$10$X7PDPSFLK9AOWvlyBA6RZeZA6ZHDWaQSfF8kb4yRNT1kqYEJv0tb2', 'pgago@example.com', 1, '2025-08-25 06:35:53', 0.00, 0),
+('d666d9be-bf48-497c-8a81-6fdd7491a81f', 'konradkol', '$2b$10$/BmLBs37YA0FWGjey6gBz.S9bMlsKLnap8ZHO/QsJy4w1cNwAg842', 'konradkol@example.com', 1, '2025-09-06 23:55:44', 0.00, 0),
+('e0c1c3cc-126d-498f-b304-0c506e9dfabf', 'woj99', '$2b$10$00KA.gg.DaJMb/CC7W.ceu/X5hKjwlKMJpypwWkz8PTsf6uppv4Gi', 'woj99@example.com', 1, '2025-08-31 21:54:30', 0.00, 0),
+('ed0d1939-0179-4969-bce5-71adaedfd9e5', 'uzytkownik', '$2b$10$7IE4JbDIFrlKkgzhPR0iF.9g5B4r2ZvTLDp7QdLxr4GwU2ruQamFO', 'uzytkownik@example.com', 1, '2025-06-15 22:15:34', 3.25, 4);
 
 -- --------------------------------------------------------
 

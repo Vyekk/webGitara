@@ -89,3 +89,40 @@
    ```
 
 ---
+
+---
+
+# Konfiguracja (`backend/.env`)
+
+Backend wczytuje pierwszy znaleziony plik: `.env.<NODE_ENV>` (np. `.env.development`), a potem `.env`.
+Wzór wszystkich zmiennych jest w `backend/.env.example`. Plik `.env` z danymi produkcyjnymi trzymaj tylko na serwerze, nigdy w repozytorium.
+
+| Zmienna | Opis |
+| --- | --- |
+| `PORT` | Port backendu (domyślnie 5000) |
+| `CORS_ORIGIN` | Adres(y) frontendu, które mogą łączyć się z API, rozdzielone przecinkami |
+| `APP_URL` | Adres frontendu używany w linkach w mailach (aktywacja konta, reset hasła). Domyślnie pierwszy adres z `CORS_ORIGIN` |
+| `NODE_ENV` | `development` albo `production` (na produkcji ciasteczko sesji wymaga https) |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Połączenie z bazą MySQL |
+| `JWT_SECRET` | Sekret do podpisywania sesji. **Wymagany**, na produkcji długi losowy ciąg |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD` | Serwer SMTP do maili |
+| `MAIL_FROM` | Adres nadawcy maili (domyślnie `MAIL_USER`) |
+| `TRASH_RETENTION_DAYS` | Ile dni usunięty utwór leży w koszu, zanim zostanie trwale usunięty (domyślnie 30) |
+
+Losowy `JWT_SECRET` wygenerujesz poleceniem:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+# Role i uprawnienia
+
+Uprawnienia sprawdza backend, frontend tylko ukrywa niedostępne przyciski.
+
+- **użytkownik**: dodaje, edytuje i usuwa własne utwory, ocenia, komentuje, usuwa własne komentarze, zarządza swoimi ulubionymi
+- **moderator**: to co użytkownik oraz usuwanie i edycja dowolnych utworów i komentarzy, kosz, przywracanie z kosza, zgłoszone utwory
+- **admin**: to co moderator oraz lista użytkowników, zmiana ról i usuwanie kont
+
+Usunięty utwór trafia do kosza i po `TRASH_RETENTION_DAYS` dniach jest usuwany na stałe.
+
+Hasło musi mieć co najmniej 8 znaków. Adresy e-mail w pliku `m1349_webGitara.sql` są przykładowe (`@example.com`).

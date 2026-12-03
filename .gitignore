@@ -16,12 +16,15 @@
 # production
 /build
 /backend/dist
-/public
 /forServer
 # misc
 .DS_Store
+.env
 .env.local
 .env.production
+backend/.env
+backend/.env.local
+backend/.env.production
 
 npm-debug.log*
 yarn-debug.log*
