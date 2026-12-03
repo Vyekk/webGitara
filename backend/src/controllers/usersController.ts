@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
 import { getTransporter } from '../utils/mailer';
+import { hasRole } from '../middleware/authorize';
+import { recalculateUserStats } from '../utils/userStats';
 
 export const getCurrentUser = async (req: Request, res: Response) => {
     if (!req.user) {
@@ -184,7 +186,6 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
             {
                 idUser: user.idUser,
                 username: user.username,
-                roles,
             },
             process.env.JWT_SECRET!,
             { expiresIn: '24h' },
@@ -198,7 +199,8 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
             maxAge: 24 * 60 * 60 * 1000,
         });
 
-        res.json({ message: 'Login successful', user: { ...user, roles } });
+        const { password_hash: _passwordHash, ...publicUser } = user;
+        res.json({ message: 'Login successful', user: { ...publicUser, roles } });
     } catch (error) {
         res.status(500).json({ error: 'Internal server error' });
     }
@@ -296,6 +298,18 @@ export const getUserById = async (req: Request, res: Response) => {
         [id],
     );
     const roles = (rolesRows as { name: string }[]).map((r) => r.name);
+    const canSeePrivate = req.user.idUser === id || hasRole(req.user, 'admin');
+    if (!canSeePrivate) {
+        res.json({
+            idUser: user.idUser,
+            username: user.username,
+            created_at: user.created_at,
+            average_published_song_rating: user.average_published_song_rating,
+            number_of_ratings_received: user.number_of_ratings_received,
+            roles,
+        });
+        return;
+    }
     res.json({ ...user, roles });
 };
 
@@ -306,28 +320,8 @@ export const updateUserStats = async (req: Request, res: Response) => {
     }
 
     const { id } = req.params;
-
-    const [ratings] = await db.query(
-        `
-        SELECT s.idUser, r.rating
-        FROM songs s
-        JOIN ratings r ON s.idSong = r.idSong
-        WHERE s.idUser = ?
-        `,
-        [id],
-    );
-
-    const ratingData = ratings as { rating: number }[];
-    const total = ratingData.reduce((sum, r) => sum + r.rating, 0);
-    const count = ratingData.length;
-    const avg = count ? total / count : 0;
-
-    await db.query(
-        `UPDATE users SET average_published_song_rating = ?, number_of_ratings_received = ? WHERE idUser = ?`,
-        [avg, count, id],
-    );
-
-    res.json({ message: 'User stats updated', average: avg, count });
+    const { average, count } = await recalculateUserStats(id);
+    res.json({ message: 'User stats updated', average, count });
 };
 
 export const updateAllUsersStats = async (req: Request, res: Response) => {
@@ -394,6 +388,10 @@ export const updateUserFavourites = async (req: Request, res: Response) => {
 
 export const deleteUser = async (req: Request, res: Response) => {
     const { id } = req.params;
+    if (id === req.user?.idUser) {
+        res.status(400).json({ error: 'Nie możesz usunąć własnego konta administratora' });
+        return;
+    }
     try {
         const [result]: any = await db.query('DELETE FROM users WHERE idUser = ?', [id]);
         if (result.affectedRows === 0) {
@@ -410,6 +408,17 @@ export const deleteUser = async (req: Request, res: Response) => {
 export const updateUserRole = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { role } = req.body; // role: 'admin' | 'moderator' | 'user'
+
+    if (!['admin', 'moderator', 'user'].includes(role)) {
+        return res.status(400).json({ error: 'Nieprawidłowa rola' });
+    }
+    if (id === req.user?.idUser) {
+        return res.status(400).json({ error: 'Nie możesz zmienić własnej roli' });
+    }
+    const [userRows] = await db.query('SELECT idUser FROM users WHERE idUser = ?', [id]);
+    if (!(userRows as RowDataPacket[]).length) {
+        return res.status(404).json({ error: 'User not found' });
+    }
 
     const [roleRows] = await db.query('SELECT idRole FROM roles WHERE name = ?', [role]);
     const roleRow = (roleRows as any[])[0];

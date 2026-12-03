@@ -1,5 +1,6 @@
 import express from 'express';
-import { authenticateToken } from '../middleware/authenticateToken';
+import { authenticateToken, optionalAuth } from '../middleware/authenticateToken';
+import { requireRole, requireSelfOrRole } from '../middleware/authorize';
 import { commentLimiter } from '../middleware/rateLimiter';
 import {
     getAllSongs,
@@ -21,17 +22,17 @@ import {
 
 const router = express.Router();
 
-router.get('/', getAllSongs);
+router.get('/', optionalAuth, getAllSongs);
 router.post('/', authenticateToken, createSong);
 
 router.get('/top-rated', getTopRatedSongs);
 
-router.get('/reported', authenticateToken, getAllReportedSongs);
+router.get('/reported', authenticateToken, requireRole('admin', 'moderator'), getAllReportedSongs);
 
 router.post('/last-played', authenticateToken, saveLastPlayedSong);
-router.get('/last-played/:idUser', authenticateToken, getLastPlayedSongs);
+router.get('/last-played/:idUser', authenticateToken, requireSelfOrRole('idUser'), getLastPlayedSongs);
 
-router.get('/:id', getSongById);
+router.get('/:id', optionalAuth, getSongById);
 router.put('/:id', authenticateToken, updateSong);
 router.delete('/:id', authenticateToken, deleteSong);
 

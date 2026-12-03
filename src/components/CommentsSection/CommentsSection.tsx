@@ -21,6 +21,8 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
     const { addCommentToSong, deleteCommentFromSong } = useSongs();
     const songsService = new SongsService();
     const user = useRequiredUser();
+    const canModerate =
+        Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
 
     const handleAddComment = () => {
         setIsCommenting(true);
@@ -101,7 +103,7 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
                             <div className={styles.commentAuthor}>{comment.author.username}</div>
                             <div
                                 className={`${styles.deleteCommentButton} ${
-                                    user.idUser === comment.author.idUser ? styles.show : ''
+                                    user.idUser === comment.author.idUser || canModerate ? styles.show : ''
                                 }`}
                                 onClick={() => handleDeleteComment(comment.idComment)}
                             >
