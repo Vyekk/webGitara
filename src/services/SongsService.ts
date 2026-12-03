@@ -23,7 +23,9 @@ export class SongsService {
     }
     async loadDeletedSongs(): Promise<SongSummary[]> {
         try {
-            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs?deleted=true`, { withCredentials: true });
+            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs?deleted=true`, {
+                withCredentials: true,
+            });
             return response.data;
         } catch (error) {
             console.error('Błąd podczas pobierania piosenek:', error);
