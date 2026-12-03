@@ -1,0 +1,170 @@
+@use 'variables' as *;
+
+.scroller {
+    position: relative;
+    border-radius: 6px 18px 18px 6px;
+    background: linear-gradient(180deg, var(--fretboard) 0%, var(--fretboard-deep) 100%);
+    box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+.horizontal {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 14px 0 6px;
+
+    .neck {
+        min-width: 1040px;
+    }
+}
+
+.vertical {
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-radius: 6px 6px 18px 18px;
+    padding: 0 8px 8px 0;
+    height: 100%;
+}
+
+.neck {
+    display: grid;
+    position: relative;
+}
+
+.stringName {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--ink-subtle);
+    position: sticky;
+    z-index: 3;
+    background: var(--fretboard);
+}
+
+.horizontal .stringName {
+    left: 0;
+}
+
+.vertical .stringName {
+    top: 0;
+    background: var(--fretboard);
+}
+
+.cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+
+    // struna
+    &::before {
+        content: '';
+        position: absolute;
+        background: var(--string-color);
+        box-shadow: var(--glow);
+        z-index: 0;
+    }
+}
+
+.horizontal .cell {
+    border-right: 2px solid var(--fret-wire);
+
+    &::before {
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: var(--thick);
+        transform: translateY(-50%);
+    }
+}
+
+.vertical .cell {
+    border-bottom: 2px solid var(--fret-wire);
+
+    &::before {
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: var(--thick);
+        transform: translateX(-50%);
+    }
+}
+
+.horizontal .nut {
+    border-right: 5px solid var(--nut);
+}
+
+.vertical .nut {
+    border-bottom: 5px solid var(--nut);
+}
+
+.current,
+.next {
+    position: relative;
+    z-index: 2;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.current {
+    width: 32px;
+    height: 32px;
+    color: #07080c;
+    font-size: 14px;
+    animation: hit 0.18s ease-out;
+}
+
+.next {
+    width: 26px;
+    height: 26px;
+    border: 2px dashed;
+    background: var(--fretboard-deep);
+    font-size: 12px;
+}
+
+@keyframes hit {
+    from {
+        transform: scale(1.35);
+    }
+    to {
+        transform: scale(1);
+    }
+}
+
+.axis {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--ink-subtle);
+    font-variant-numeric: tabular-nums;
+}
+
+.marked {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.doubleDot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--ink-muted);
+    box-shadow: 0 6px 0 var(--ink-muted);
+}
+
+.vertical .axis {
+    position: sticky;
+    left: 0;
+    background: var(--fretboard);
+    z-index: 3;
+}

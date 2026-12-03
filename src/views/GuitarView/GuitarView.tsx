@@ -1,300 +1,363 @@
-import Title from 'components/Title/Title';
-import { useContext, useEffect, useRef, useState } from 'react';
-import { Song, TabNote } from 'types';
-import styles from 'views/GuitarView/GuitarView.module.scss';
-import { useLocation } from 'react-router-dom';
-import Slider from 'components/Slider/Slider';
-import { Link } from 'react-router-dom';
-import SongControl from 'components/SongControl/SongControl';
-import Fretboard from 'components/Fretboard/Fretboard';
-import { Context } from 'views/PlayView/PlayView';
-import { setupSamplePlayer, playNote, disposeSamplePlayer } from 'utils/playNote';
-import { start, Volume } from 'tone';
+import { CSSProperties, useContext, useEffect, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+    faArrowLeft,
+    faBackwardStep,
+    faDownload,
+    faForwardStep,
+    faPause,
+    faPlay,
+    faRotateLeft,
+    faSliders,
+    faVolumeHigh,
+    faVolumeXmark,
+} from '@fortawesome/free-solid-svg-icons';
+import { Song } from 'types';
 import { SongsService } from 'services/SongsService';
+import { Context } from 'views/PlayView/PlayView';
 import API_URL from 'config';
+import GuitarNeck from 'components/GuitarNeck/GuitarNeck';
+import TabStrip from 'components/TabStrip/TabStrip';
+import { usePlayer, BPM_MAX, BPM_MIN } from 'player/usePlayer';
+import { usePlayerPrefs, loadProgress, saveProgress } from 'player/preferences';
+import { describeStep, noteName, playableNotes } from 'player/music';
+import { useMediaQuery } from 'hooks/useMediaQuery';
+import styles from './GuitarView.module.scss';
+
+const isTyping = (target: EventTarget | null) =>
+    target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 
 const GuitarView = () => {
-    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const { songBpm, setSongBpm } = useContext(Context);
-    const [songDefaultBpm, setSongDefaultBpm] = useState(120);
-    const [currentStep, setCurrentStep] = useState(0);
-    const [isVolumeMuted, setIsVolumeMuted] = useState(false);
-    const songVolumeRef = useRef<Volume | null>(null);
-    const samplesReadyRef = useRef<Promise<void> | null>(null);
     const location = useLocation();
-    const [song, setSong] = useState<Song | null>(null);
-    const [isSongStopped, setIsSongStopped] = useState(false);
-    const [isFretboardInitialized, setIsFretboardInitialized] = useState(false);
-    const [infoToShow, setInfoToShow] = useState<{
-        prevStep: TabNote[] | null;
-        step: TabNote[] | null;
-        nextStep: TabNote[] | null;
-    }>();
+    const [searchParams] = useSearchParams();
     const { isFretboardReversed } = useContext(Context);
+    const [song, setSong] = useState<Song | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [toolsOpen, setToolsOpen] = useState(false);
+    const [prefs, setPrefs] = usePlayerPrefs();
+    const isPhonePortrait = useMediaQuery('(max-width: 767px) and (orientation: portrait)');
 
-    useEffect(() => {
-        const volume = new Volume(0).toDestination();
-        songVolumeRef.current = volume;
-        samplesReadyRef.current = setupSamplePlayer(volume);
-        samplesReadyRef.current.catch((error) => console.error('Nie udało się wczytać próbek gitary:', error));
+    const player = usePlayer(song?.tablature ?? null, song?.bpm ?? 120);
+    const { steps, currentStep } = player;
 
-        // Przy wyjściu z widoku zatrzymujemy odtwarzanie i zwalniamy dźwięk
-        // (wcześniej utwór grał dalej po przejściu na inną stronę).
-        return () => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current);
-                timeoutRef.current = null;
-            }
-            disposeSamplePlayer();
-            volume.dispose();
-            songVolumeRef.current = null;
-        };
-    }, []);
-
-    useEffect(() => {
-        setCurrentStep(0);
-    }, [location]);
-
-    useEffect(() => {
-        if (!isFretboardInitialized) {
-            setIsFretboardInitialized(true);
-            return;
-        }
-        const currentInfo = getCurrentStepInfo(0);
-        let nextStepInfo: TabNote[] | null = null;
-        if (currentInfo && song && currentStep + 1 < song.tablature.length) {
-            nextStepInfo = getCurrentStepInfo(currentStep + 1);
-        }
-        setInfoToShow((prev) => ({
-            prevStep: prev?.step || null,
-            step: currentInfo || null,
-            nextStep: nextStepInfo,
-        }));
-    }, [song]);
-
-    useEffect(() => {
-        const currentInfo = getCurrentStepInfo(currentStep);
-        let nextStepInfo: TabNote[] | null = null;
-        if (song && currentInfo && currentStep + 1 < song.tablature.length) {
-            nextStepInfo = getCurrentStepInfo(currentStep + 1);
-        }
-        setInfoToShow((prev) => ({
-            prevStep: prev?.step || null,
-            step: currentInfo || null,
-            nextStep: nextStepInfo,
-        }));
-    }, [currentStep]);
-
-    useEffect(() => {
-        if (currentStep === 0) {
-            handleClickStop();
-        }
-    }, [currentStep]);
-
-    const getDurationInMs = (duration: string): number => {
-        const beatDuration = 60000 / songBpm;
-        switch (duration) {
-            case '1n':
-                return beatDuration * 4;
-            case '2n':
-                return beatDuration * 2;
-            case '4n':
-                return beatDuration;
-            case '8n':
-                return beatDuration / 2;
-            case '16n':
-                return beatDuration / 4;
-            case '32n':
-                return beatDuration / 8;
-            case '64n':
-                return beatDuration / 16;
-            default:
-                return beatDuration;
-        }
-    };
-
-    // Pełny utwór (z tabulaturą) pobieramy po id z adresu; lista utworów zawiera tylko podstawowe dane.
+    // Pełny utwór pobieramy po id z adresu.
     useEffect(() => {
         const songId = location.pathname.split('/').pop();
         let isCurrent = true;
-        handleClickStop();
-        if (!songId) {
-            setSong(null);
-            return;
-        }
-        new SongsService().getSongById(songId).then((foundSong) => {
+        setIsLoading(true);
+        if (!songId) return;
+        new SongsService().getSongById(songId).then((found) => {
             if (!isCurrent) return;
-            // Brak utworu (zły link albo utwór w koszu): pokazujemy komunikat „Brak danego utworu”.
-            setSong(foundSong);
-            if (foundSong) {
-                setSongBpm(foundSong.bpm);
-                setSongDefaultBpm(foundSong.bpm);
-            }
-            setCurrentStep(0);
+            setSong(found);
+            setIsLoading(false);
         });
         return () => {
             isCurrent = false;
         };
     }, [location.pathname]);
 
-    const getCurrentStepInfo = (currentStep: number): TabNote[] | null => {
-        const tablature = song?.tablature;
-        if (!tablature || tablature.length === 0) {
-            return null;
+    // „Graj dalej” z pulpitu: wracamy do zapamiętanego kroku i tempa.
+    useEffect(() => {
+        if (!song || searchParams.get('wznow') !== '1') return;
+        const saved = loadProgress(song.idSong);
+        if (saved) {
+            player.setBpm(saved.bpm);
+            player.seek(saved.step);
         }
-        return tablature[currentStep] || null;
-    };
+    }, [song]);
 
-    const playSong = () => {
-        if (!song?.tablature || song.tablature.length === 0 || currentStep >= song.tablature.length - 1) {
-            return;
-        }
+    // Ustawienia metronomu i odliczania pamiętane między utworami.
+    useEffect(() => {
+        player.setMetronome(prefs.metronome);
+        player.setCountIn(prefs.countIn);
+    }, [prefs.metronome, prefs.countIn]);
 
-        handleClickStop();
+    // Zapamiętujemy, gdzie skończyłeś.
+    useEffect(() => {
+        if (!song || steps.length === 0) return;
+        const t = window.setTimeout(
+            () =>
+                saveProgress({
+                    idSong: song.idSong,
+                    title: song.songTitle,
+                    author: song.author,
+                    step: currentStep,
+                    steps: steps.length,
+                    bpm: player.bpm,
+                    at: Date.now(),
+                }),
+            800,
+        );
+        return () => window.clearTimeout(t);
+    }, [song, currentStep, player.bpm, steps.length]);
 
-        if (currentStep === 0) {
-            const currentInfo = getCurrentStepInfo(currentStep);
-            let nextStepInfo: TabNote[] | null = null;
-            if (currentInfo && currentStep + 1 < song.tablature.length) {
-                nextStepInfo = getCurrentStepInfo(currentStep + 1);
+    // Skróty klawiszowe (działają też z pedałami Bluetooth, które udają klawiaturę).
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+            const keys: Record<string, () => void> = {
+                ' ': player.togglePlay,
+                ArrowRight: player.next,
+                ArrowLeft: player.prev,
+                ArrowUp: () => player.setBpm(player.bpm + 5),
+                ArrowDown: () => player.setBpm(player.bpm - 5),
+                Home: player.restart,
+                m: () => setPrefs({ metronome: !prefs.metronome }),
+                t: () => setPrefs({ showTab: !prefs.showTab }),
+                a: player.setLoopStart,
+                b: player.setLoopEnd,
+                Escape: () => player.setLoop(null),
+            };
+            const action = keys[e.key];
+            if (action) {
+                e.preventDefault();
+                action();
             }
-            setInfoToShow((prev) => ({
-                prevStep: prev?.step || null,
-                step: currentInfo || null,
-                nextStep: nextStepInfo,
-            }));
-        }
-
-        const playNext = (stepIndex: number) => {
-            if (!song || stepIndex >= song.tablature.length) {
-                return;
-            }
-
-            setCurrentStep(stepIndex);
-
-            const stepNotes = song.tablature[stepIndex];
-            const durationStr =
-                Array.isArray(stepNotes) && stepNotes.length > 0 && 'duration' in stepNotes[0]
-                    ? (stepNotes[0] as TabNote).duration
-                    : '4n';
-
-            const delay = getDurationInMs(durationStr);
-            const durationSec = delay / 1000;
-
-            stepNotes.forEach(async (note) => {
-                if (!note.rest) {
-                    await playNote(note.guitarString, note.guitarFret, durationSec);
-                }
-            });
-
-            timeoutRef.current = setTimeout(() => {
-                if (stepIndex + 1 < song.tablature.length) {
-                    playNext(stepIndex + 1);
-                } else {
-                    handleClickStop();
-                }
-            }, delay);
         };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [player, prefs, setPrefs]);
 
-        playNext(currentStep);
-    };
+    if (isLoading) {
+        return <div className={styles.empty}>Wczytuję utwór…</div>;
+    }
+    if (!song) {
+        return (
+            <div className={styles.empty}>
+                <h1>Nie ma takiego utworu</h1>
+                <p>Mógł zostać usunięty albo link jest niepełny.</p>
+                <Link to="/play/dashboard">Wróć do pulpitu</Link>
+            </div>
+        );
+    }
 
-    const handleClickPlay = async () => {
-        await start();
-        try {
-            await samplesReadyRef.current;
-        } catch {
-            return;
-        }
-        if (isSongStopped) {
-            setIsSongStopped(false);
-        }
-        playSong();
-    };
+    const current = steps[currentStep];
+    const next = steps[currentStep + 1];
+    const currentNotes = playableNotes(current);
+    const nextNotes = playableNotes(next);
+    const progress = steps.length > 1 ? (currentStep / (steps.length - 1)) * 100 : 0;
 
-    const handleClickStop = () => {
-        if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-    };
+    const chipNote = (notes: ReturnType<typeof playableNotes>) =>
+        notes.length === 0 ? '–' : notes.map((n) => noteName(n.guitarString, n.guitarFret)).join(' ');
 
-    const handlePreviousStep = () => {
-        handleClickStop();
-        setIsSongStopped(true);
-        setCurrentStep((prevStep) => Math.max(prevStep - 1, 0));
-    };
-
-    const handleNextStep = () => {
-        handleClickStop();
-        setIsSongStopped(true);
-        setCurrentStep((prevStep) => Math.min(prevStep + 1, (song?.tablature?.length ?? 0) - 1 || prevStep));
-    };
-
-    const handleSliderChange = (value: number) => {
-        handleClickStop();
-        setIsSongStopped(true);
-        setCurrentStep(value);
-    };
-
-    const handleRepeat = () => {
-        handleClickStop();
-        setCurrentStep(0);
-    };
-
-    const handleVolumeChange = () => {
-        if (!songVolumeRef.current) {
-            return;
-        }
-        const muted = !isVolumeMuted;
-        songVolumeRef.current.mute = muted;
-        setIsVolumeMuted(muted);
-    };
+    const tools = (
+        <div className={styles.tools}>
+            <div className={styles.toolGroup} role="group" aria-label="Metronom i odliczanie">
+                <button type="button" className={styles.toggle} aria-pressed={prefs.metronome} onClick={() => setPrefs({ metronome: !prefs.metronome })}>
+                    Metronom
+                </button>
+                <button type="button" className={styles.toggle} aria-pressed={prefs.countIn} onClick={() => setPrefs({ countIn: !prefs.countIn })}>
+                    Odliczanie
+                </button>
+            </div>
+            <div className={styles.toolGroup} role="group" aria-label="Pętla">
+                <span className={styles.toolLabel}>Pętla</span>
+                <button type="button" className={styles.toggle} onClick={player.setLoopStart} title="Początek pętli na bieżącym kroku (klawisz A)">
+                    A{player.loop ? ` ${player.loop.start + 1}` : ''}
+                </button>
+                <button type="button" className={styles.toggle} onClick={player.setLoopEnd} title="Koniec pętli na bieżącym kroku (klawisz B)">
+                    B{player.loop ? ` ${player.loop.end + 1}` : ''}
+                </button>
+                {player.loop && (
+                    <button type="button" className={styles.link} onClick={() => player.setLoop(null)}>
+                        Wyłącz
+                    </button>
+                )}
+            </div>
+            <div className={styles.toolGroup} role="group" aria-label="Trener tempa">
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    aria-pressed={player.trainer.enabled}
+                    disabled={!player.loop}
+                    title={player.loop ? '' : 'Najpierw ustaw pętlę A–B'}
+                    onClick={() => player.setTrainer({ ...player.trainer, enabled: !player.trainer.enabled })}
+                >
+                    Trener tempa
+                </button>
+                {player.trainer.enabled && (
+                    <span className={styles.toolLabel}>
+                        +
+                        <input
+                            className={styles.smallInput}
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={player.trainer.increment}
+                            aria-label="O ile BPM przyspieszać po każdej pętli"
+                            onChange={(e) => player.setTrainer({ ...player.trainer, increment: Number(e.target.value) || 1 })}
+                        />
+                        BPM do
+                        <input
+                            className={styles.smallInput}
+                            type="number"
+                            min={BPM_MIN}
+                            max={BPM_MAX}
+                            value={player.trainer.target}
+                            aria-label="Docelowe tempo"
+                            onChange={(e) => player.setTrainer({ ...player.trainer, target: Number(e.target.value) || player.bpm })}
+                        />
+                    </span>
+                )}
+            </div>
+            <div className={styles.toolGroup} role="group" aria-label="Widok">
+                <button type="button" className={styles.toggle} aria-pressed={prefs.showTab} onClick={() => setPrefs({ showTab: !prefs.showTab })}>
+                    Tabulatura
+                </button>
+                <label className={styles.toolLabel}>
+                    Na nutach
+                    <select
+                        className={styles.select}
+                        value={prefs.labelMode}
+                        onChange={(e) => setPrefs({ labelMode: e.target.value as typeof prefs.labelMode })}
+                    >
+                        <option value="note">nazwa dźwięku</option>
+                        <option value="fret">numer progu</option>
+                        <option value="none">nic</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+    );
 
     return (
-        <div>
-            <div className={styles.linkWrapper}>
-                <Link to="/play/dashboard"> &lt; powrót do dashboard</Link>
-            </div>
-            <div className={styles.wrapper}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <Title>
-                        {`${song?.songTitle ? song?.songTitle + ' - ' : 'Brak danego utworu'} ${song?.author || ''}`}
-                    </Title>
-                    {song && (
-                        <a
-                            href={`${API_URL}/api/songs/${song.idSong}/tablature`}
-                            download={`${song.songTitle || 'tablature'}.json`}
-                        >
-                            Pobierz tabulaturę
+        <div className={`${styles.view} ${isPhonePortrait ? styles.phone : ''}`}>
+            <header className={styles.head}>
+                <div className={styles.titleBlock}>
+                    <Link to="/play/dashboard" className={styles.back}>
+                        <FontAwesomeIcon icon={faArrowLeft} /> Pulpit
+                    </Link>
+                    <h1 className={styles.title}>{song.songTitle}</h1>
+                    <p className={styles.meta}>
+                        <span>{song.author}</span>
+                        <span>Tempo domyślne {song.bpm} BPM</span>
+                        <a href={`${API_URL}/api/songs/${song.idSong}/tablature`} className={styles.download}>
+                            <FontAwesomeIcon icon={faDownload} /> Pobierz tabulaturę
                         </a>
+                    </p>
+                </div>
+                <div className={styles.chips} aria-live="polite">
+                    <div className={styles.chipNow}>
+                        <span className={styles.chipNote}>{chipNote(currentNotes)}</span>
+                        <span className={styles.chipText}>teraz: {describeStep(current)}</span>
+                    </div>
+                    <div className={styles.chip}>
+                        <span className={styles.chipNote}>{chipNote(nextNotes)}</span>
+                        <span className={styles.chipText}>{next ? `potem: ${describeStep(next)}` : 'koniec utworu'}</span>
+                    </div>
+                </div>
+            </header>
+
+            <section className={styles.stage} aria-label="Gryf">
+                <GuitarNeck
+                    current={current}
+                    next={next}
+                    orientation={isPhonePortrait ? 'vertical' : 'horizontal'}
+                    labelMode={prefs.labelMode}
+                    flipped={isFretboardReversed}
+                />
+                {player.countInBeat !== null && (
+                    <div className={styles.countIn} aria-live="assertive">
+                        {player.countInBeat}
+                    </div>
+                )}
+            </section>
+
+            {prefs.showTab && (
+                <section aria-label="Tabulatura" className={styles.tab}>
+                    <TabStrip
+                        steps={steps}
+                        current={currentStep}
+                        loop={player.loop}
+                        onSeek={player.seek}
+                        onSelectLoop={player.setLoop}
+                    />
+                </section>
+            )}
+
+            <section className={styles.controls} aria-label="Sterowanie utworem">
+                <div className={styles.transport}>
+                    <button type="button" className={styles.iconButton} aria-label="Od początku (Home)" onClick={player.restart}>
+                        <FontAwesomeIcon icon={faRotateLeft} />
+                    </button>
+                    <button type="button" className={styles.iconButton} aria-label="Poprzedni krok (strzałka w lewo)" onClick={player.prev}>
+                        <FontAwesomeIcon icon={faBackwardStep} />
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.playButton}
+                        aria-label={player.isPlaying ? 'Pauza (spacja)' : 'Odtwórz (spacja)'}
+                        onClick={player.togglePlay}
+                        disabled={!player.isReady}
+                    >
+                        <FontAwesomeIcon icon={player.isPlaying ? faPause : faPlay} />
+                    </button>
+                    <button type="button" className={styles.iconButton} aria-label="Następny krok (strzałka w prawo)" onClick={player.next}>
+                        <FontAwesomeIcon icon={faForwardStep} />
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label={player.isMuted ? 'Włącz dźwięk' : 'Wycisz'}
+                        onClick={() => player.setIsMuted(!player.isMuted)}
+                    >
+                        <FontAwesomeIcon icon={player.isMuted ? faVolumeXmark : faVolumeHigh} />
+                    </button>
+                </div>
+
+                <div className={styles.progress}>
+                    <input
+                        type="range"
+                        min={0}
+                        max={Math.max(0, steps.length - 1)}
+                        value={currentStep}
+                        onChange={(e) => player.seek(Number(e.target.value))}
+                        aria-label="Krok utworu"
+                        style={{ '--progress': `${progress}%` } as CSSProperties}
+                    />
+                    <div className={styles.progressText}>
+                        <span>
+                            Krok {currentStep + 1} z {steps.length}
+                        </span>
+                        {player.loop && (
+                            <span>
+                                Pętla {player.loop.start + 1}–{player.loop.end + 1}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                <div className={styles.tempo} role="group" aria-label="Tempo">
+                    <button type="button" className={styles.tempoButton} aria-label="Wolniej o 5 BPM (strzałka w dół)" onClick={() => player.setBpm(player.bpm - 5)}>
+                        −
+                    </button>
+                    <span className={styles.bpm}>
+                        {player.bpm} <small>BPM</small>
+                    </span>
+                    <button type="button" className={styles.tempoButton} aria-label="Szybciej o 5 BPM (strzałka w górę)" onClick={() => player.setBpm(player.bpm + 5)}>
+                        +
+                    </button>
+                    {player.bpm !== song.bpm && (
+                        <button type="button" className={styles.link} onClick={() => player.setBpm(song.bpm)}>
+                            Domyślne
+                        </button>
                     )}
                 </div>
-            </div>
-            <Fretboard
-                numberOfStrings={6}
-                numberOfFrets={24}
-                notesToShow={infoToShow || { prevStep: null, step: null, nextStep: null }}
-                isReversed={isFretboardReversed}
-            />
-            {song && <Slider max={song.tablature.length} value={currentStep} onChange={handleSliderChange} />}
-            <SongControl
-                onGoBack={handlePreviousStep}
-                onPlay={handleClickPlay}
-                onStop={handleClickStop}
-                onForward={handleNextStep}
-                onRepeat={handleRepeat}
-                onVolumeChange={handleVolumeChange}
-                isMuted={isVolumeMuted}
-                defaultBpm={songDefaultBpm}
-                currentStep={currentStep}
-                songLength={song ? song.tablature.length : 0}
-                isStop={
-                    song && (currentStep === song.tablature.length - 1 || currentStep === 0 || isSongStopped)
-                        ? true
-                        : false
-                }
-            />
+
+                <button
+                    type="button"
+                    className={styles.toolsToggle}
+                    aria-expanded={toolsOpen}
+                    onClick={() => setToolsOpen(!toolsOpen)}
+                >
+                    <FontAwesomeIcon icon={faSliders} /> Narzędzia
+                </button>
+                {toolsOpen && tools}
+            </section>
+            <p className={styles.shortcuts}>
+                Skróty: spacja graj/pauza, strzałki krok i tempo, A/B pętla, Esc wyłącza pętlę, M metronom, T tabulatura.
+            </p>
         </div>
     );
 };

@@ -1,5 +1,4 @@
 import { useEffect, useContext, useRef, useState } from 'react';
-import Section from 'components/Section/Section';
 import styles from 'views/PlayView/PlayView.module.scss';
 import { Route, Routes, Navigate } from 'react-router-dom';
 import DashboardView from 'views/DashboardView/DashboardView';
@@ -7,7 +6,7 @@ import { GuitarView } from 'views/GuitarView/GuitarView';
 import { TablatureEditorView } from 'views/TablatureEditorView/TablatureEditorView';
 import Modal from 'components/Modal/Modal';
 import { ModalContext } from 'components/Modal/ModalContext';
-import Toolbar from 'components/Toolbar/Toolbar';
+import AppHeader from 'components/AppHeader/AppHeader';
 import React from 'react';
 import { SongsProvider } from 'context/SongsContext';
 import { SettingsService } from 'services/SettingsService';
@@ -27,7 +26,7 @@ export const Context = React.createContext<ContextType>({
 
 const PlayView: React.FC = () => {
     const { isModalOpen, closeModal, modalContent } = useContext(ModalContext);
-    const toolbarRef = useRef<HTMLDivElement | null>(null);
+    const toolbarRef = useRef<HTMLElement | null>(null);
     const modalRef = useRef<HTMLDivElement | null>(null);
     const [isFretboardReversed, setIsFretboardReversed] = useState(false);
     const [songBpm, setSongBpm] = useState(120);
@@ -63,22 +62,24 @@ const PlayView: React.FC = () => {
     return (
         <SongsProvider>
             <Context.Provider value={{ isFretboardReversed, setIsFretboardReversed, songBpm, setSongBpm }}>
-                <Section id={styles.playBackground}>
+                <div className={styles.app}>
+                    <AppHeader ref={toolbarRef} />
                     {isModalOpen && (
                         <Modal ref={modalRef} onClose={closeModal}>
                             {modalContent}
                         </Modal>
                     )}
-                    <Routes>
-                        <Route path="/" element={<Navigate to="dashboard" replace />} />
-                        <Route path="dashboard" element={<DashboardView />} />
-                        <Route path="guitar" element={<Navigate to="1" replace />} />
-                        <Route path="guitar/:id" element={<GuitarView />} />
-                        <Route path="edit" element={<TablatureEditorView />} />
-                        <Route path="edit/:id" element={<TablatureEditorView />} />
-                    </Routes>
-                    <Toolbar ref={toolbarRef} />
-                </Section>
+                    <main className={styles.main}>
+                        <Routes>
+                            <Route path="/" element={<Navigate to="dashboard" replace />} />
+                            <Route path="dashboard" element={<DashboardView />} />
+                            <Route path="guitar" element={<Navigate to="/play/dashboard" replace />} />
+                            <Route path="guitar/:id" element={<GuitarView />} />
+                            <Route path="edit" element={<TablatureEditorView />} />
+                            <Route path="edit/:id" element={<TablatureEditorView />} />
+                        </Routes>
+                    </main>
+                </div>
             </Context.Provider>
         </SongsProvider>
     );

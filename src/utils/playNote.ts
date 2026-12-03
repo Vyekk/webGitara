@@ -1,4 +1,4 @@
-import { Frequency, Sampler, Volume } from 'tone';
+import { Frequency, MembraneSynth, Sampler, Volume } from 'tone';
 
 const tuning: Record<number, number> = {
     1: 64, // E4
@@ -49,7 +49,26 @@ export function disposeSamplePlayer(): void {
     samplers = {};
 }
 
-export function playNote(stringNumber: number, fret: number, durationSec: number) {
+let clickSynth: MembraneSynth | null = null;
+
+// Klik metronomu: mocniejszy na pierwszą miarę taktu.
+export function playClick(time: number, accent: boolean, volume: Volume) {
+    if (!clickSynth) {
+        clickSynth = new MembraneSynth({
+            pitchDecay: 0.008,
+            octaves: 2,
+            envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 },
+        }).connect(volume);
+    }
+    clickSynth.triggerAttackRelease(accent ? 'C6' : 'G5', 0.05, time, accent ? 1 : 0.55);
+}
+
+export function disposeClick() {
+    clickSynth?.dispose();
+    clickSynth = null;
+}
+
+export function playNote(stringNumber: number, fret: number, durationSec: number, time?: number) {
     const baseMidi = tuning[stringNumber];
     if (baseMidi === undefined) return;
 
@@ -57,5 +76,5 @@ export function playNote(stringNumber: number, fret: number, durationSec: number
     if (!sampler || !sampler.loaded) return;
 
     const note = Frequency(baseMidi + fret, 'midi').toNote();
-    sampler.triggerAttackRelease(note, durationSec);
+    sampler.triggerAttackRelease(note, durationSec, time);
 }
