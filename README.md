@@ -20,7 +20,7 @@
    npm install
    ```
 
-4. Uruchom aplikacje po stronie frontendu i backendu:
+4. Uruchom aplikacje po stronie frontendu i backendu (frontend działa na Vite pod adresem http://localhost:3000):
 
    ```bash
    npm start
