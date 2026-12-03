@@ -129,7 +129,11 @@ const AuthForm = () => {
                 </>
             ) : (
                 <>
-                    {activeOption === types.login ? <Title tag="h1">Witaj z powrotem</Title> : <Title tag="h1">Załóż konto</Title>}
+                    {activeOption === types.login ? (
+                        <Title tag="h1">Witaj z powrotem</Title>
+                    ) : (
+                        <Title tag="h1">Załóż konto</Title>
+                    )}
                     <p className={styles.lead}>
                         {activeOption === types.login
                             ? 'Zaloguj się i wróć do ćwiczeń.'
@@ -209,7 +213,9 @@ const AuthForm = () => {
                                 </div>
                             ) : null}
                         </div>
-                        <Button type="submit" className={styles.submit}>{activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}</Button>
+                        <Button type="submit" className={styles.submit}>
+                            {activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}
+                        </Button>
                         {info && <div className={styles.info}>{info}</div>}
                         {error && <div className={styles.error}>{error}</div>}
                         {activeOption === types.login && canResendActivation && (

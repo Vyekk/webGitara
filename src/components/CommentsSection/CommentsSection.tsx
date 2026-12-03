@@ -69,7 +69,13 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
                 <form onSubmit={handleSendComment} className={styles.form}>
                     <label className={styles.label}>
                         Twój komentarz (do 100 znaków)
-                        <textarea maxLength={100} name="commentContent" className={styles.textarea} required autoFocus />
+                        <textarea
+                            maxLength={100}
+                            name="commentContent"
+                            className={styles.textarea}
+                            required
+                            autoFocus
+                        />
                     </label>
                     <div className={styles.formButtons}>
                         <button type="submit" className={styles.primary}>

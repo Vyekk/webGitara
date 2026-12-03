@@ -30,8 +30,8 @@ const WebsiteView = () => (
                 <div className={styles.heroText}>
                     <h1 className={styles.heroTitle}>Naucz się grać na każdej gitarze</h1>
                     <p className={styles.heroLead}>
-                        Wybierz utwór, a wirtualny gryf pokaże, gdzie położyć palec. Ćwicz we własnym tempie i
-                        zapisuj swoje tabulatury.
+                        Wybierz utwór, a wirtualny gryf pokaże, gdzie położyć palec. Ćwicz we własnym tempie i zapisuj
+                        swoje tabulatury.
                     </p>
                     <div className={styles.heroActions}>
                         <Link className={styles.primary} to="/play/dashboard">

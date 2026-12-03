@@ -16,8 +16,29 @@ import useRequiredUser from 'utils/useRequiredUser';
 import { SongsService } from 'services/SongsService';
 
 const CHORD_NAMES = [
-    'A', 'A#', 'B', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G',
-    'Am', 'Am#', 'Bm', 'Cm', 'Cm#', 'Dm', 'Dm#', 'Em', 'Fm', 'Fm#', 'Gm', 'Gm#',
+    'A',
+    'A#',
+    'B',
+    'C',
+    'C#',
+    'D',
+    'D#',
+    'E',
+    'F',
+    'F#',
+    'G',
+    'Am',
+    'Am#',
+    'Bm',
+    'Cm',
+    'Cm#',
+    'Dm',
+    'Dm#',
+    'Em',
+    'Fm',
+    'Fm#',
+    'Gm',
+    'Gm#',
 ];
 
 const TablatureEditorView = () => {
@@ -308,85 +329,80 @@ const TablatureEditorView = () => {
             </div>
             <form onSubmit={handleSaveSong} className={styles.form}>
                 <section className={styles.meta} aria-label="Dane utworu">
-                        <div className={styles.inputWrapper}>
-                            <label htmlFor="songName">Nazwa utworu</label>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="songName">Nazwa utworu</label>
+                        <Input
+                            name="songName"
+                            id="songName"
+                            maxLength={40}
+                            value={newSongTitle}
+                            onChange={(e) => setNewSongTitle(e.target.value)}
+                        >
+                            Wprowadź nazwę
+                        </Input>
+                    </div>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="authorName">Autor</label>
+                        <Input name="authorName" id="authorName" readOnly>
+                            {song ? song.author : user?.username || 'Anonim'}
+                        </Input>
+                    </div>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="bpm">Tempo (BPM)</label>
+                        <Input
+                            name="bpm"
+                            id="bpm"
+                            type="number"
+                            min={30}
+                            max={300}
+                            value={newSongBpm}
+                            onChange={handleBpmChange}
+                        />
+                    </div>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="version">Wersja</label>
+                        <select id="version" value={selectedVersion} onChange={handleVersionChange} disabled={!song}>
+                            <option value="">Aktualna</option>
+                            {versionList.map((v) => (
+                                <option key={v.version_number} value={v.version_number}>
+                                    {`Wersja ${v.version_number} (${new Date(v.edited_at).toLocaleString()})`}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="importTablature">Import z pliku JSON</label>
+                        <div>
                             <Input
-                                name="songName"
-                                id="songName"
-                                maxLength={40}
-                                value={newSongTitle}
-                                onChange={(e) => setNewSongTitle(e.target.value)}
-                            >
-                                Wprowadź nazwę
-                            </Input>
-                        </div>
-                        <div className={styles.inputWrapper}>
-                            <label htmlFor="authorName">Autor</label>
-                            <Input name="authorName" id="authorName" readOnly>
-                                {song ? song.author : user?.username || 'Anonim'}
-                            </Input>
-                        </div>
-                        <div className={styles.inputWrapper}>
-                            <label htmlFor="bpm">Tempo (BPM)</label>
-                            <Input
-                                name="bpm"
-                                id="bpm"
-                                type="number"
-                                min={30}
-                                max={300}
-                                value={newSongBpm}
-                                onChange={handleBpmChange}
+                                type="file"
+                                id="importTablature"
+                                accept="application/json"
+                                onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                        const text = await file.text();
+                                        const importedTablature = JSON.parse(text);
+                                        const {
+                                            formData: convertedFormData,
+                                            formDataDuration: convertedFormDataDuration,
+                                        } = convertTablatureToFormData(importedTablature);
+                                        setFormData(convertedFormData);
+                                        setFormDataDuration(convertedFormDataDuration);
+                                        setFullFormData(convertedFormData);
+                                        setFullFormDataDuration(convertedFormDataDuration);
+                                        setNumberOfTablatureLines(Math.ceil(importedTablature.length / 50));
+                                        setInfoMessage({ message: 'Tablatura została zaimportowana.' });
+                                    } catch (err) {
+                                        setErrorMessage({
+                                            message:
+                                                'Błąd importu tabulatury. Upewnij się, że plik jest poprawnym JSON.',
+                                        });
+                                    }
+                                }}
                             />
                         </div>
-                        <div className={styles.inputWrapper}>
-                            <label htmlFor="version">Wersja</label>
-                            <select
-                                id="version"
-                                value={selectedVersion}
-                                onChange={handleVersionChange}
-                                disabled={!song}
-                            >
-                                <option value="">Aktualna</option>
-                                {versionList.map((v) => (
-                                    <option key={v.version_number} value={v.version_number}>
-                                        {`Wersja ${v.version_number} (${new Date(v.edited_at).toLocaleString()})`}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className={styles.inputWrapper}>
-                            <label htmlFor="importTablature">Import z pliku JSON</label>
-                            <div>
-                                <Input
-                                    type="file"
-                                    id="importTablature"
-                                    accept="application/json"
-                                    onChange={async (e) => {
-                                        const file = e.target.files?.[0];
-                                        if (!file) return;
-                                        try {
-                                            const text = await file.text();
-                                            const importedTablature = JSON.parse(text);
-                                            const {
-                                                formData: convertedFormData,
-                                                formDataDuration: convertedFormDataDuration,
-                                            } = convertTablatureToFormData(importedTablature);
-                                            setFormData(convertedFormData);
-                                            setFormDataDuration(convertedFormDataDuration);
-                                            setFullFormData(convertedFormData);
-                                            setFullFormDataDuration(convertedFormDataDuration);
-                                            setNumberOfTablatureLines(Math.ceil(importedTablature.length / 50));
-                                            setInfoMessage({ message: 'Tablatura została zaimportowana.' });
-                                        } catch (err) {
-                                            setErrorMessage({
-                                                message:
-                                                    'Błąd importu tabulatury. Upewnij się, że plik jest poprawnym JSON.',
-                                            });
-                                        }
-                                    }}
-                                />
-                            </div>
-                        </div>
+                    </div>
                 </section>
 
                 <section className={styles.toolbar} aria-label="Narzędzia tabulatury">

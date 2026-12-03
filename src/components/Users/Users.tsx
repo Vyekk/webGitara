@@ -116,45 +116,51 @@ const Users = () => {
                             <form onSubmit={handleSaveChanges} className={styles.form}>
                                 <fieldset className={styles.roles}>
                                     <legend className={styles.legend}>Typ konta</legend>
-                            <label className={styles.role}>
-                                <input
-                                    type="radio"
-                                    name="accountType"
-                                    value="user"
-                                    checked={accountType === 'user'}
-                                    onChange={handleAccountTypeChange}
-                                />
-                                <span>
-                                    <span className={styles.roleName}>Użytkownik</span>
-                                    <span className={styles.roleHint}>Gra, dodaje utwory, ocenia i komentuje.</span>
-                                </span>
-                            </label>
-                            <label className={styles.role}>
-                                <input
-                                    type="radio"
-                                    name="accountType"
-                                    value="moderator"
-                                    checked={accountType === 'moderator'}
-                                    onChange={handleAccountTypeChange}
-                                />
-                                <span>
-                                    <span className={styles.roleName}>Moderator</span>
-                                    <span className={styles.roleHint}>Dodatkowo usuwa utwory i komentarze, obsługuje zgłoszenia.</span>
-                                </span>
-                            </label>
-                            <label className={styles.role}>
-                                <input
-                                    type="radio"
-                                    name="accountType"
-                                    value="admin"
-                                    checked={accountType === 'admin'}
-                                    onChange={handleAccountTypeChange}
-                                />
-                                <span>
-                                    <span className={styles.roleName}>Administrator</span>
-                                    <span className={styles.roleHint}>Pełny dostęp, w tym zarządzanie kontami.</span>
-                                </span>
-                            </label>
+                                    <label className={styles.role}>
+                                        <input
+                                            type="radio"
+                                            name="accountType"
+                                            value="user"
+                                            checked={accountType === 'user'}
+                                            onChange={handleAccountTypeChange}
+                                        />
+                                        <span>
+                                            <span className={styles.roleName}>Użytkownik</span>
+                                            <span className={styles.roleHint}>
+                                                Gra, dodaje utwory, ocenia i komentuje.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label className={styles.role}>
+                                        <input
+                                            type="radio"
+                                            name="accountType"
+                                            value="moderator"
+                                            checked={accountType === 'moderator'}
+                                            onChange={handleAccountTypeChange}
+                                        />
+                                        <span>
+                                            <span className={styles.roleName}>Moderator</span>
+                                            <span className={styles.roleHint}>
+                                                Dodatkowo usuwa utwory i komentarze, obsługuje zgłoszenia.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <label className={styles.role}>
+                                        <input
+                                            type="radio"
+                                            name="accountType"
+                                            value="admin"
+                                            checked={accountType === 'admin'}
+                                            onChange={handleAccountTypeChange}
+                                        />
+                                        <span>
+                                            <span className={styles.roleName}>Administrator</span>
+                                            <span className={styles.roleHint}>
+                                                Pełny dostęp, w tym zarządzanie kontami.
+                                            </span>
+                                        </span>
+                                    </label>
                                 </fieldset>
                                 <div className={styles.buttons}>
                                     <Button type="submit">Zapisz typ konta</Button>

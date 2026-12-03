@@ -90,7 +90,10 @@ const SongTile = ({ song }: SongTileProps) => {
                     <span className={styles.author}>{song.author}</span>
                 </button>
                 {song.place > 0 ? (
-                    <span className={`${styles.place} ${styles[`place${song.place}`]}`} aria-label={`Miejsce ${song.place}`}>
+                    <span
+                        className={`${styles.place} ${styles[`place${song.place}`]}`}
+                        aria-label={`Miejsce ${song.place}`}
+                    >
                         {song.place}
                     </span>
                 ) : (
@@ -152,7 +155,12 @@ const SongTile = ({ song }: SongTileProps) => {
                     </button>
                 )}
                 {canModerate && !isDeleted && reportedSongIds.includes(song.idSong) && (
-                    <button type="button" className={styles.icon} aria-label="Odrzuć zgłoszenia" onClick={handleDismissReports}>
+                    <button
+                        type="button"
+                        className={styles.icon}
+                        aria-label="Odrzuć zgłoszenia"
+                        onClick={handleDismissReports}
+                    >
                         <FontAwesomeIcon icon={faCheck} />
                     </button>
                 )}
