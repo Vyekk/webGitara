@@ -18,36 +18,44 @@ const baseUrls: Record<number, string> = {
     6: '/samples/e6.mp3',
 };
 
-const samplers: Record<number, Sampler> = {};
+let samplers: Record<number, Sampler> = {};
 
-export async function setupSamplePlayer(volume: Volume) {
-    const promises = Object.entries(baseUrls).map(async ([stringNumber, url]) => {
-        const midi = tuning[Number(stringNumber)];
-        const note = Frequency(midi, 'midi').toNote();
+// Tworzy samplery dla 6 strun i czeka, aż wszystkie próbki się wczytają.
+// Wcześniej funkcja kończyła się od razu, więc pierwsze kliknięcie „Odtwórz” mogło nie zagrać.
+export async function setupSamplePlayer(volume: Volume): Promise<void> {
+    disposeSamplePlayer();
+    const created: Record<number, Sampler> = {};
+    samplers = created;
 
-        const sampler = new Sampler({
-            urls: {
-                [note]: url,
-            },
-            release: 1,
-            baseUrl: '',
-        }).connect(volume);
+    const loads = Object.entries(baseUrls).map(
+        ([stringNumber, url]) =>
+            new Promise<void>((resolve, reject) => {
+                const note = Frequency(tuning[Number(stringNumber)], 'midi').toNote();
+                created[Number(stringNumber)] = new Sampler({
+                    urls: { [note]: url },
+                    release: 1,
+                    onload: () => resolve(),
+                    onerror: (error) => reject(error),
+                }).connect(volume);
+            }),
+    );
 
-        samplers[Number(stringNumber)] = sampler;
-    });
+    await Promise.all(loads);
+}
 
-    await Promise.all(promises);
+// Zwalnia samplery (wywoływane przy wyjściu z widoku gitary), żeby nie zostawały w pamięci.
+export function disposeSamplePlayer(): void {
+    Object.values(samplers).forEach((sampler) => sampler.dispose());
+    samplers = {};
 }
 
 export function playNote(stringNumber: number, fret: number, durationSec: number) {
     const baseMidi = tuning[stringNumber];
     if (baseMidi === undefined) return;
 
-    const targetMidi = baseMidi + fret;
     const sampler = samplers[stringNumber];
-    if (!sampler) return;
+    if (!sampler || !sampler.loaded) return;
 
-    const note = Frequency(targetMidi, 'midi').toNote();
-
+    const note = Frequency(baseMidi + fret, 'midi').toNote();
     sampler.triggerAttackRelease(note, durationSec);
 }

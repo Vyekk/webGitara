@@ -2,13 +2,13 @@ import Title from 'components/Title/Title';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Song, TabNote } from 'types';
 import styles from 'views/GuitarView/GuitarView.module.scss';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import Slider from 'components/Slider/Slider';
 import { Link } from 'react-router-dom';
 import SongControl from 'components/SongControl/SongControl';
 import Fretboard from 'components/Fretboard/Fretboard';
 import { Context } from 'views/PlayView/PlayView';
-import { setupSamplePlayer, playNote } from 'utils/playNote';
+import { setupSamplePlayer, playNote, disposeSamplePlayer } from 'utils/playNote';
 import { start, Volume } from 'tone';
 import { useSongs } from 'context/SongsContext';
 import API_URL from 'config';
@@ -20,8 +20,8 @@ const GuitarView = () => {
     const [currentStep, setCurrentStep] = useState(0);
     const [isVolumeMuted, setIsVolumeMuted] = useState(false);
     const songVolumeRef = useRef<Volume | null>(null);
+    const samplesReadyRef = useRef<Promise<void> | null>(null);
     const location = useLocation();
-    const navigate = useNavigate();
     const [song, setSong] = useState<Song | null>(null);
     const [isSongStopped, setIsSongStopped] = useState(false);
     const [isFretboardInitialized, setIsFretboardInitialized] = useState(false);
@@ -36,7 +36,20 @@ const GuitarView = () => {
     useEffect(() => {
         const volume = new Volume(0).toDestination();
         songVolumeRef.current = volume;
-        setupSamplePlayer(volume);
+        samplesReadyRef.current = setupSamplePlayer(volume);
+        samplesReadyRef.current.catch((error) => console.error('Nie udało się wczytać próbek gitary:', error));
+
+        // Przy wyjściu z widoku zatrzymujemy odtwarzanie i zwalniamy dźwięk
+        // (wcześniej utwór grał dalej po przejściu na inną stronę).
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+            }
+            disposeSamplePlayer();
+            volume.dispose();
+            songVolumeRef.current = null;
+        };
     }, []);
 
     useEffect(() => {
@@ -108,7 +121,9 @@ const GuitarView = () => {
         const songId = location.pathname.split('/').pop();
         const foundSong = songs.find((s) => s.idSong === songId);
         if (!foundSong) {
-            navigate('/play/guitar/1');
+            // Brak utworu (zły link albo utwór w koszu): pokazujemy komunikat „Brak danego utworu”.
+            handleClickStop();
+            setSong(null);
             return;
         }
 
@@ -182,6 +197,11 @@ const GuitarView = () => {
 
     const handleClickPlay = async () => {
         await start();
+        try {
+            await samplesReadyRef.current;
+        } catch {
+            return;
+        }
         if (isSongStopped) {
             setIsSongStopped(false);
         }
@@ -222,13 +242,9 @@ const GuitarView = () => {
         if (!songVolumeRef.current) {
             return;
         }
-        if (isVolumeMuted) {
-            setIsVolumeMuted(false);
-            songVolumeRef.current.volume.value = 0;
-        } else {
-            setIsVolumeMuted(true);
-            songVolumeRef.current.volume.value = -Infinity;
-        }
+        const muted = !isVolumeMuted;
+        songVolumeRef.current.mute = muted;
+        setIsVolumeMuted(muted);
     };
 
     return (
@@ -265,6 +281,7 @@ const GuitarView = () => {
                 onForward={handleNextStep}
                 onRepeat={handleRepeat}
                 onVolumeChange={handleVolumeChange}
+                isMuted={isVolumeMuted}
                 defaultBpm={songDefaultBpm}
                 currentStep={currentStep}
                 songLength={song ? song.tablature.length : 0}

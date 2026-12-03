@@ -1,31 +1,41 @@
 import { useRef, useCallback, useEffect } from 'react';
 
+// Akcja wykonuje się raz po wciśnięciu, a przy przytrzymaniu powtarza co `interval` ms.
+// Zdarzenia pointer obsługują jednocześnie mysz i dotyk (wcześniej na telefonie przytrzymanie nie działało).
 export const useHoldPress = (action: () => void, delay = 300, interval = 100) => {
     const timeoutRef = useRef<NodeJS.Timeout>();
     const intervalRef = useRef<NodeJS.Timeout>();
-    const isHoldingRef = useRef(false);
+    const actionRef = useRef(action);
 
-    const start = useCallback(() => {
-        isHoldingRef.current = true;
-        action();
-
-        timeoutRef.current = setTimeout(() => {
-            intervalRef.current = setInterval(action, interval);
-        }, delay);
-    }, [action, delay, interval]);
+    useEffect(() => {
+        actionRef.current = action;
+    }, [action]);
 
     const stop = useCallback(() => {
-        isHoldingRef.current = false;
         clearTimeout(timeoutRef.current);
         clearInterval(intervalRef.current);
     }, []);
 
-    useEffect(() => {
-        return () => {
-            clearTimeout(timeoutRef.current);
-            clearInterval(intervalRef.current);
-        };
-    }, []);
+    const start = useCallback(
+        (event: React.PointerEvent) => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            stop();
+            actionRef.current();
+            timeoutRef.current = setTimeout(() => {
+                intervalRef.current = setInterval(() => actionRef.current(), interval);
+            }, delay);
+        },
+        [delay, interval, stop],
+    );
 
-    return { onMouseDown: start, onMouseUp: stop, onMouseLeave: stop };
+    useEffect(() => stop, [stop]);
+
+    return {
+        onPointerDown: start,
+        onPointerUp: stop,
+        onPointerLeave: stop,
+        onPointerCancel: stop,
+        // Przytrzymanie palcem nie otwiera menu kontekstowego.
+        onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+    };
 };
