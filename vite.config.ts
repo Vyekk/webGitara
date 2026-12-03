@@ -28,6 +28,9 @@ export default defineConfig({
         port: 3000,
         host: true,
         proxy: { '/api': apiProxyTarget },
+        // W Dockerze na Windowsie zmiany plików nie docierają do kontenera jako zdarzenia,
+        // więc sprawdzamy je cyklicznie (włączane zmienną WATCH_POLLING w docker-compose).
+        watch: process.env.WATCH_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
     },
     preview: { port: 3000 },
     build: { outDir: 'build' },
