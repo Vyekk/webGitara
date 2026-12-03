@@ -168,3 +168,36 @@
     background: var(--fretboard);
     z-index: 3;
 }
+
+// Telefon obrócony na bok: cały gryf (24 progi) na szerokość ekranu, wysokość z rodzica.
+.fit {
+    height: 100%;
+    padding: 6px 0 2px;
+    overflow: hidden;
+
+    .neck {
+        min-width: 0;
+        height: 100%;
+    }
+
+    .stringName {
+        font-size: 11px;
+    }
+
+    .axis {
+        font-size: 10px;
+    }
+
+    .current {
+        width: 22px;
+        height: 22px;
+        font-size: 10px;
+    }
+
+    .next {
+        width: 18px;
+        height: 18px;
+        font-size: 9px;
+        border-width: 1.5px;
+    }
+}

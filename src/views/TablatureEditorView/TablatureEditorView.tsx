@@ -4,11 +4,14 @@ import Input from 'components/Input/Input';
 import TablatureEditor from 'components/TablatureEditor/TablatureEditor';
 import styles from 'views/TablatureEditorView/TablatureEditorView.module.scss';
 import { ReactNode, useContext, useEffect, useState } from 'react';
-import { Song, TablatureActiveLineColumn, InfoMessage } from 'types';
+import { Song, TablatureActiveLineColumn, InfoMessage, Tablature } from 'types';
 import { Link } from 'react-router-dom';
 import GuitarChords from 'utils/guitarChords';
 import { ChordPosition } from 'types';
-import { convertFormDataToTablature } from 'utils/tablatureConverters';
+import { convertFormDataToTablature, convertFormDataWithPositions, TabPosition } from 'utils/tablatureConverters';
+import { usePlayer } from 'player/usePlayer';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons';
 import { ModalContext } from 'components/Modal/ModalContext';
 import { convertTablatureToFormData } from 'utils/tablatureConverters';
 import { useSongs } from 'context/SongsContext';
@@ -63,6 +66,36 @@ const TablatureEditorView = () => {
     const { openModal, setModal } = useContext(ModalContext);
     const [formData, setFormData] = useState<Record<string, string>>({});
     const [formDataDuration, setFormDataDuration] = useState<Record<string, string>>({});
+
+    // Odsłuch: gramy migawkę tabulatury z chwili kliknięcia, żeby edycja w trakcie nie przerywała grania.
+    const [preview, setPreview] = useState<{ tablature: Tablature; positions: TabPosition[] } | null>(null);
+    const [pendingPlay, setPendingPlay] = useState(false);
+    const player = usePlayer(preview?.tablature ?? null, newSongBpm);
+    const playingPosition = player.isPlaying && preview ? preview.positions[player.currentStep] : undefined;
+
+    useEffect(() => {
+        player.setCountIn(false);
+    }, []);
+
+    useEffect(() => {
+        if (!pendingPlay || !preview || player.steps !== preview.tablature || player.currentStep !== 0) return;
+        setPendingPlay(false);
+        player.play();
+    }, [pendingPlay, preview, player.steps, player.currentStep, player.play]);
+
+    const handlePreview = () => {
+        if (player.isPlaying) {
+            player.stop();
+            return;
+        }
+        const converted = convertFormDataWithPositions(fullFormData, fullFormDataDuration);
+        if (!converted.tablature.some((step) => step.some((n) => !n.rest))) {
+            setErrorMessage({ message: 'Wpisz najpierw kilka dźwięków w tabulaturze, żeby było co odsłuchać.' });
+            return;
+        }
+        setPreview(converted);
+        setPendingPlay(true);
+    };
     const location = useLocation();
     const { songs, addSong, updateSong, getSongHistoryVersions, getSongHistoryVersion } = useSongs();
     const user = useRequiredUser();
@@ -452,6 +485,18 @@ const TablatureEditorView = () => {
                             Wyczyść kolumnę
                         </button>
                     </div>
+                    <div className={`${styles.toolGroup} ${styles.listen}`}>
+                        <button
+                            type="button"
+                            className={player.isPlaying ? styles.listenStop : styles.listenPlay}
+                            onClick={handlePreview}
+                            disabled={!player.isReady}
+                        >
+                            <FontAwesomeIcon icon={player.isPlaying ? faStop : faPlay} />
+                            {player.isPlaying ? 'Zatrzymaj' : player.isReady ? 'Odsłuchaj' : 'Wczytuję dźwięki…'}
+                        </button>
+                        <span className={styles.toolLabel}>{newSongBpm} BPM</span>
+                    </div>
                     <p className={styles.toolHint}>Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie.</p>
                 </section>
 
@@ -471,6 +516,7 @@ const TablatureEditorView = () => {
                             setFormData={setFormData}
                             formDataDuration={formDataDuration}
                             setFormDataDuration={setFormDataDuration}
+                            playingColumn={playingPosition?.line === i + 1 ? playingPosition.column : null}
                         />
                     ))}
                 </div>

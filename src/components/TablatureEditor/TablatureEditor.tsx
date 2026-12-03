@@ -17,6 +17,8 @@ interface TablatureEditorProps {
     setFormData: React.Dispatch<React.SetStateAction<Record<string, string>>>;
     formDataDuration: Record<string, string>;
     setFormDataDuration: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+    // Kolumna, która właśnie gra przy odsłuchu (numer kolumny w tej linii).
+    playingColumn?: number | null;
 }
 
 const TablatureEditor: React.FC<TablatureEditorProps> = ({
@@ -33,6 +35,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
     setFormData,
     formDataDuration,
     setFormDataDuration,
+    playingColumn = null,
 }) => {
     const stringsLabels = ['E', 'A', 'D', 'G', 'H', 'E'];
     const tablatureColumnNumber = activeColumn?.tablatureColumnNumber ?? null;
@@ -165,7 +168,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                     tablatureLineNumber === tablatureLineIndex
                                         ? styles.activeTabColumn
                                         : ''
-                                }`}
+                                } ${playingColumn === tabColumnIndex + 1 ? styles.playingColumn : ''}`}
                                 data-string={numberOfStrings - stringIndex}
                                 data-tabcolumn={tabColumnIndex + 1}
                             >

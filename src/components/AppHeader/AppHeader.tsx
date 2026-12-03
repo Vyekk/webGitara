@@ -27,7 +27,7 @@ const AppHeader = forwardRef<HTMLElement>((_, ref) => {
     const linkClass = ({ isActive }: { isActive: boolean }) => `${styles.item} ${isActive ? styles.active : ''}`;
 
     return (
-        <header ref={ref} className={styles.header}>
+        <header ref={ref} className={styles.header} data-app-header>
             <NavLink to="/play/dashboard" className={styles.logo} aria-label="webGitara, pulpit">
                 <img src={logo} alt="" />
             </NavLink>

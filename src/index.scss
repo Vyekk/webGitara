@@ -84,3 +84,8 @@ input[type='range'] {
     scroll-behavior: auto !important;
   }
 }
+
+// Widok gitary na telefonie obróconym na bok: chowamy górny pasek aplikacji, gryf dostaje cały ekran.
+body.guitar-immersive [data-app-header] {
+    display: none;
+}

@@ -170,3 +170,39 @@
 .errorMessage {
     color: #ffb4a8;
 }
+
+.listen {
+    margin-left: auto;
+}
+
+.listenPlay,
+.listenStop {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: $radius-pill;
+    font: inherit;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.listenPlay {
+    background: var(--brand-strong);
+
+    &:hover {
+        background: #b81a04;
+    }
+}
+
+.listenStop {
+    background: #2c3142;
+}

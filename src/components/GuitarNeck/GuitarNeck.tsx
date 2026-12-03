@@ -12,6 +12,8 @@ interface GuitarNeckProps {
     labelMode: LabelMode;
     // Poziomo: true = wysokie E na górze (jak w tabulaturze). Pionowo: lustro dla leworęcznych.
     flipped: boolean;
+    // Cały gryf na szerokość ekranu, bez przewijania (telefon obrócony na bok).
+    fit?: boolean;
 }
 
 const SINGLE_MARKS = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -20,9 +22,10 @@ const THICKNESS = [1.4, 1.8, 2.3, 2.8, 3.4, 4];
 
 // Progi zwężają się w stronę korpusu jak w prawdziwej gitarze, ale łagodniej,
 // żeby na najwyższych progach zmieściła się kropka nuty.
-const fretSize = (fret: number) => Math.pow(2, (-(fret - 1) / 12) * 0.6);
+// W trybie „cały gryf” zwężamy jeszcze łagodniej, bo wysokie progi na telefonie są i tak wąskie.
+const fretSize = (fret: number, fit = false) => Math.pow(2, (-(fret - 1) / 12) * (fit ? 0.35 : 0.6));
 
-const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNeckProps) => {
+const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = false }: GuitarNeckProps) => {
     const scrollerRef = useRef<HTMLDivElement>(null);
     const vertical = orientation === 'vertical';
 
@@ -37,7 +40,7 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
     const frets = Array.from({ length: NUMBER_OF_FRETS + 1 }, (_, f) => f);
     const tracks = frets
         .slice(1)
-        .map((f) => `${fretSize(f).toFixed(3)}fr`)
+        .map((f) => `${fretSize(f, fit).toFixed(3)}fr`)
         .join(' ');
 
     const gridStyle: CSSProperties = vertical
@@ -48,10 +51,15 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
                   .map((f) => `${Math.max(38, Math.round(58 * fretSize(f)))}px`)
                   .join(' ')}`,
           }
-        : {
-              gridTemplateColumns: `32px 48px ${tracks}`,
-              gridTemplateRows: `repeat(${STRINGS.length}, 42px) 26px`,
-          };
+        : fit
+          ? {
+                gridTemplateColumns: `22px 30px ${tracks}`,
+                gridTemplateRows: `repeat(${STRINGS.length}, minmax(0, 1fr)) 18px`,
+            }
+          : {
+                gridTemplateColumns: `32px 48px ${tracks}`,
+                gridTemplateRows: `repeat(${STRINGS.length}, 42px) 26px`,
+            };
 
     // Gryf sam podjeżdża tak, żeby bieżąca nuta była widoczna (na telefonie i węższych ekranach).
     const focusFret = currentNotes.length ? Math.max(...currentNotes.map((n) => n.guitarFret)) : null;
@@ -79,7 +87,7 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
     return (
         <div
             ref={scrollerRef}
-            className={`${styles.scroller} ${vertical ? styles.vertical : styles.horizontal}`}
+            className={`${styles.scroller} ${vertical ? styles.vertical : styles.horizontal} ${fit ? styles.fit : ''}`}
             role="img"
             aria-label={
                 currentNotes.length

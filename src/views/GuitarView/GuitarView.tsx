@@ -4,8 +4,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faArrowLeft,
     faBackwardStep,
+    faCompress,
     faDownload,
+    faExpand,
     faForwardStep,
+    faMobileScreenButton,
     faPause,
     faPlay,
     faRotateLeft,
@@ -37,6 +40,28 @@ const GuitarView = () => {
     const [toolsOpen, setToolsOpen] = useState(false);
     const [prefs, setPrefs] = usePlayerPrefs();
     const isPhonePortrait = useMediaQuery('(max-width: 767px) and (orientation: portrait)');
+    // Telefon obrócony na bok: cały gryf na ekranie, bez górnego paska aplikacji.
+    const isPhoneLandscape = useMediaQuery('(orientation: landscape) and (max-height: 500px)');
+    const [isFullscreen, setIsFullscreen] = useState(false);
+
+    useEffect(() => {
+        document.body.classList.toggle('guitar-immersive', isPhoneLandscape);
+        return () => document.body.classList.remove('guitar-immersive');
+    }, [isPhoneLandscape]);
+
+    useEffect(() => {
+        const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+        document.addEventListener('fullscreenchange', onChange);
+        return () => document.removeEventListener('fullscreenchange', onChange);
+    }, []);
+
+    const toggleFullscreen = () => {
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => undefined);
+        } else {
+            document.documentElement.requestFullscreen?.().catch(() => undefined);
+        }
+    };
 
     const player = usePlayer(song?.tablature ?? null, song?.bpm ?? 120);
     const { steps, currentStep } = player;
@@ -251,7 +276,11 @@ const GuitarView = () => {
     );
 
     return (
-        <div className={`${styles.view} ${isPhonePortrait ? styles.phone : ''}`}>
+        <div
+            className={`${styles.view} ${isPhonePortrait ? styles.phone : ''} ${
+                isPhoneLandscape ? styles.landscape : ''
+            }`}
+        >
             <header className={styles.head}>
                 <div className={styles.titleBlock}>
                     <Link to="/play/dashboard" className={styles.back}>
@@ -280,11 +309,19 @@ const GuitarView = () => {
                 </div>
             </header>
 
+            {isPhonePortrait && (
+                <p className={styles.rotateHint}>
+                    <FontAwesomeIcon icon={faMobileScreenButton} className={styles.rotateIcon} />
+                    Obróć telefon poziomo, żeby zobaczyć cały gryf.
+                </p>
+            )}
+
             <section className={styles.stage} aria-label="Gryf">
                 <GuitarNeck
                     current={current}
                     next={next}
-                    orientation={isPhonePortrait ? 'vertical' : 'horizontal'}
+                    orientation="horizontal"
+                    fit={isPhoneLandscape}
                     labelMode={prefs.labelMode}
                     flipped={isFretboardReversed}
                 />
@@ -409,6 +446,16 @@ const GuitarView = () => {
                 >
                     <FontAwesomeIcon icon={faSliders} /> Narzędzia
                 </button>
+                {isPhoneLandscape && document.fullscreenEnabled && (
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label={isFullscreen ? 'Zamknij pełny ekran' : 'Pełny ekran'}
+                        onClick={toggleFullscreen}
+                    >
+                        <FontAwesomeIcon icon={isFullscreen ? faCompress : faExpand} />
+                    </button>
+                )}
                 {toolsOpen && tools}
             </section>
             <p className={styles.shortcuts}>

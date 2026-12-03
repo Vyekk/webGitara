@@ -13,7 +13,17 @@ function parseFormDataKey(key: string) {
     };
 }
 
-export const convertFormDataToTablature = (formData: FormDataMap, formDataDuration: FormDataMap): Tablature => {
+export type TabPosition = { line: number; column: number };
+
+export const convertFormDataToTablature = (formData: FormDataMap, formDataDuration: FormDataMap): Tablature =>
+    convertFormDataWithPositions(formData, formDataDuration).tablature;
+
+// To samo co wyżej, ale dodatkowo zwraca, z której linii i kolumny edytora pochodzi każdy krok
+// (do podświetlania grającej kolumny przy odsłuchu).
+export const convertFormDataWithPositions = (
+    formData: FormDataMap,
+    formDataDuration: FormDataMap,
+): { tablature: Tablature; positions: TabPosition[] } => {
     const linesMap: Map<number, Map<number, TabNote[]>> = new Map();
     for (const key in formData) {
         const parsed = parseFormDataKey(key);
@@ -42,6 +52,7 @@ export const convertFormDataToTablature = (formData: FormDataMap, formDataDurati
     }
 
     const tablature: Tablature = [];
+    const positions: TabPosition[] = [];
     // Wszystkie linie po kolei. Wcześniej pętla szła po liniach 0-5, więc przy zapisie
     // ginęło wszystko od 6. linii edytora (linie są numerowane od 1).
     const lineNumbers = Array.from(linesMap.keys()).sort((a, b) => a - b);
@@ -52,6 +63,7 @@ export const convertFormDataToTablature = (formData: FormDataMap, formDataDurati
             const step = columnsMap.get(i);
             if (step && step.length > 0) {
                 tablature.push(step);
+                positions.push({ line, column: i });
             } else {
                 const durationKey = `duration-${line}-${i}`;
                 const durationSymbol = formDataDuration[durationKey];
@@ -63,11 +75,12 @@ export const convertFormDataToTablature = (formData: FormDataMap, formDataDurati
                             duration,
                         },
                     ]);
+                    positions.push({ line, column: i });
                 }
             }
         }
     }
-    return tablature;
+    return { tablature, positions };
 };
 
 export const convertTablatureToFormData = (
