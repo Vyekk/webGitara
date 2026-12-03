@@ -7,7 +7,7 @@ on:
 
 jobs:
   frontend:
-    name: Frontend (TypeScript + build)
+    name: Frontend (TypeScript, lint, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,12 +17,11 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Sprawdzenie typów
-        run: npx tsc --noEmit -p .
+        run: npm run typecheck
+      - name: ESLint i Prettier
+        run: npm run lint
       - name: Build
         run: npm run build
-        env:
-          # CRA przy CI=true traktuje ostrzeżenia ESLint jak błędy; typy sprawdza krok wyżej
-          CI: false
 
   backend:
     name: Backend (TypeScript)

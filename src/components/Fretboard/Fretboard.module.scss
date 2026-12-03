@@ -1,4 +1,5 @@
 @use 'sass:math';
+@use 'sass:list';
 @use 'variables' as *;
 
 @keyframes pulse {
@@ -27,18 +28,18 @@
     display: flex;
     position: relative;
 
-    @for $i from 1 through length($string-colors) {
+    @for $i from 1 through list.length($string-colors) {
         &[data-string="#{$i}"] {
-            .noteFret::before { background: nth($string-colors, $i); }
-            .noteFret::after { background: nth($string-colors, $i); }
+            .noteFret::before { background: list.nth($string-colors, $i); }
+            .noteFret::after { background: list.nth($string-colors, $i); }
             &::after {
-                background: nth($string-colors, $i);
-                height: #{nth($strings-height, $i)}px;
-                top: calc(50% - #{math.div(nth($strings-height, $i), 2)}px);
+                background: list.nth($string-colors, $i);
+                height: #{list.nth($strings-height, $i)}px;
+                top: calc(50% - #{math.div(list.nth($strings-height, $i), 2)}px);
             }
             &::before {
-                height: #{nth($strings-height, $i)}px;
-                top: calc(50% - #{math.div(nth($strings-height, $i), 2)}px);
+                height: #{list.nth($strings-height, $i)}px;
+                top: calc(50% - #{math.div(list.nth($strings-height, $i), 2)}px);
             }
         }
     }
@@ -49,8 +50,8 @@
 }
 
 .nextActiveEmpty {
-    @for $i from 1 through length($string-colors) {
-        &[data-string="#{$i}"]::before { box-shadow: 0 0 0 15px rgba(nth($string-colors, $i), 0.3); }
+    @for $i from 1 through list.length($string-colors) {
+        &[data-string="#{$i}"]::before { box-shadow: 0 0 0 15px rgba(list.nth($string-colors, $i), 0.3); }
     }
 }
 
