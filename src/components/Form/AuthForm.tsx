@@ -6,7 +6,14 @@ import Button from 'components/Button/Button';
 import Radio from 'components/FormRadio/FormRadio';
 import { UsersService } from 'services/UsersService';
 import { useAuth } from 'context/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+
+const PASSWORD_MIN = 8;
+
+const activationMessages: Record<string, { text: string; isError: boolean }> = {
+    ok: { text: 'Konto zostało aktywowane. Możesz się zalogować.', isError: false },
+    error: { text: 'Link aktywacyjny jest nieprawidłowy, wygasł albo został już użyty.', isError: true },
+};
 
 const types = {
     login: 'logowanie',
@@ -22,7 +29,12 @@ const AuthForm = () => {
     const [repeatPassword, setRepeatPassword] = useState('');
     const [statuteAccepted, setStatuteAccepted] = useState(false);
     const [privacyPolicyAccepted, setPrivacyPolicyAccepted] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [searchParams] = useSearchParams();
+    const activationMessage = activationMessages[searchParams.get('activation') || ''];
+    const [error, setError] = useState<string | null>(activationMessage?.isError ? activationMessage.text : null);
+    const [info, setInfo] = useState<string | null>(
+        activationMessage && !activationMessage.isError ? activationMessage.text : null,
+    );
     const usersService = new UsersService();
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -32,6 +44,10 @@ const AuthForm = () => {
         setError(null);
         if (username.length < 4) {
             setError('Nick jest za krótki, musi mieć co najmniej 4 litery');
+            return;
+        }
+        if (password.length < PASSWORD_MIN) {
+            setError(`Hasło musi mieć co najmniej ${PASSWORD_MIN} znaków`);
             return;
         }
         if (password !== repeatPassword) {
@@ -58,6 +74,7 @@ const AuthForm = () => {
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError(null);
+        setInfo(null);
         try {
             await login(username, password);
             navigate('/play');
@@ -155,6 +172,7 @@ const AuthForm = () => {
                             ) : null}
                         </div>
                         <Button type="submit">{activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}</Button>
+                        {info && <div className={styles.info}>{info}</div>}
                         {error && <div className={styles.error}>{error}</div>}
                         {activeOption === types.login && (
                             <div className={styles.resetPasswordLinkWrapper}>

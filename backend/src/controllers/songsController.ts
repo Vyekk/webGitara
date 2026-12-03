@@ -5,6 +5,7 @@ import { db } from '../db';
 import { Song, Comment, Tablature } from '../types/types';
 import { isPrivileged } from '../middleware/authorize';
 import { recalculateUserStats } from '../utils/userStats';
+import { COMMENT_MAX, parseSongInput } from '../utils/validation';
 
 type DbQueryResult<T> = [T[], any];
 
@@ -154,12 +155,12 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
         return;
     }
     const idUser = req.user.idUser;
-    const { title, default_bpm, tablature } = req.body;
-
-    if (!title || !default_bpm || !tablature) {
-        res.status(400).json({ error: 'Missing required fields' });
+    const { song, error } = parseSongInput(req.body);
+    if (error || !song) {
+        res.status(400).json({ error });
         return;
     }
+    const { title, bpm: default_bpm, tablature } = song;
 
     try {
         const idSong = uuidv4();
@@ -175,13 +176,15 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
 };
 
 export const updateSong = async (req: Request, res: Response): Promise<void> => {
-    const { title, default_bpm, tablature, deleted_by_idUser } = req.body;
+    const { deleted_by_idUser } = req.body;
     const { id } = req.params;
 
-    if (!title || !default_bpm || !tablature) {
-        res.status(400).json({ error: 'Missing required fields' });
+    const { song, error } = parseSongInput(req.body);
+    if (error || !song) {
+        res.status(400).json({ error });
         return;
     }
+    const { title, bpm: default_bpm, tablature } = song;
     try {
         const [currentRows]: any = await db.query('SELECT * FROM songs WHERE idSong = ?', [id]);
         if (!currentRows.length) {
@@ -282,7 +285,11 @@ export const addCommentToSong = async (req: Request, res: Response): Promise<voi
     const content = typeof req.body.content === 'string' ? req.body.content.trim() : '';
 
     if (!content) {
-        res.status(400).json({ error: 'Brak wymaganych pól' });
+        res.status(400).json({ error: 'Komentarz nie może być pusty' });
+        return;
+    }
+    if (content.length > COMMENT_MAX) {
+        res.status(400).json({ error: `Komentarz może mieć najwyżej ${COMMENT_MAX} znaków` });
         return;
     }
 

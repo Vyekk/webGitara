@@ -1,4 +1,5 @@
 import express from 'express';
+import { asyncHandler } from '../utils/asyncHandler';
 import { authenticateToken, optionalAuth } from '../middleware/authenticateToken';
 import { requireRole, requireSelfOrRole } from '../middleware/authorize';
 import { commentLimiter } from '../middleware/rateLimiter';
@@ -22,28 +23,28 @@ import {
 
 const router = express.Router();
 
-router.get('/', optionalAuth, getAllSongs);
-router.post('/', authenticateToken, createSong);
+router.get('/', optionalAuth, asyncHandler(getAllSongs));
+router.post('/', authenticateToken, asyncHandler(createSong));
 
-router.get('/top-rated', getTopRatedSongs);
+router.get('/top-rated', asyncHandler(getTopRatedSongs));
 
-router.get('/reported', authenticateToken, requireRole('admin', 'moderator'), getAllReportedSongs);
+router.get('/reported', authenticateToken, requireRole('admin', 'moderator'), asyncHandler(getAllReportedSongs));
 
-router.post('/last-played', authenticateToken, saveLastPlayedSong);
-router.get('/last-played/:idUser', authenticateToken, requireSelfOrRole('idUser'), getLastPlayedSongs);
+router.post('/last-played', authenticateToken, asyncHandler(saveLastPlayedSong));
+router.get('/last-played/:idUser', authenticateToken, requireSelfOrRole('idUser'), asyncHandler(getLastPlayedSongs));
 
-router.get('/:id', optionalAuth, getSongById);
-router.put('/:id', authenticateToken, updateSong);
-router.delete('/:id', authenticateToken, deleteSong);
+router.get('/:id', optionalAuth, asyncHandler(getSongById));
+router.put('/:id', authenticateToken, asyncHandler(updateSong));
+router.delete('/:id', authenticateToken, asyncHandler(deleteSong));
 
-router.get('/:id/history', getSongHistoryVersions);
-router.get('/:id/history/:version', getSongHistoryVersion);
+router.get('/:id/history', asyncHandler(getSongHistoryVersions));
+router.get('/:id/history/:version', asyncHandler(getSongHistoryVersion));
 
-router.get('/:id/tablature', downloadTablature);
+router.get('/:id/tablature', asyncHandler(downloadTablature));
 
-router.post('/:songId/comments', authenticateToken, commentLimiter, addCommentToSong);
-router.delete('/:songId/comments/:commentId', authenticateToken, deleteCommentFromSong);
+router.post('/:songId/comments', authenticateToken, commentLimiter, asyncHandler(addCommentToSong));
+router.delete('/:songId/comments/:commentId', authenticateToken, asyncHandler(deleteCommentFromSong));
 
-router.post('/:id/ratings', authenticateToken, rateSong);
+router.post('/:id/ratings', authenticateToken, asyncHandler(rateSong));
 
 export default router;

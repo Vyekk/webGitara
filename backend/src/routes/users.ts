@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { asyncHandler } from '../utils/asyncHandler';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { authLimiter, registerLimiter, passwordResetLimiter } from '../middleware/rateLimiter';
 import { requireRole, requireSelfOrRole } from '../middleware/authorize';
@@ -25,32 +26,32 @@ import {
 
 const router = Router();
 
-router.post('/', registerLimiter, registerUser);
-router.post('/sessions', authLimiter, loginUser);
-router.delete('/sessions/current', authenticateToken, logoutUser);
+router.post('/', registerLimiter, asyncHandler(registerUser));
+router.post('/sessions', authLimiter, asyncHandler(loginUser));
+router.delete('/sessions/current', authenticateToken, asyncHandler(logoutUser));
 
-router.post('/password-reset-requests', passwordResetLimiter, requestPasswordReset);
-router.patch('/password', authenticateToken, updatePassword);
-router.post('/password-reset', passwordResetLimiter, resetPassword);
-router.get('/password-reset', passwordResetLimiter, resetPassword);
-router.patch('/stats', authenticateToken, requireRole('admin'), updateAllUsersStats);
+router.post('/password-reset-requests', passwordResetLimiter, asyncHandler(requestPasswordReset));
+router.patch('/password', authenticateToken, asyncHandler(updatePassword));
+router.post('/password-reset', passwordResetLimiter, asyncHandler(resetPassword));
+router.get('/password-reset', passwordResetLimiter, asyncHandler(resetPassword));
+router.patch('/stats', authenticateToken, requireRole('admin'), asyncHandler(updateAllUsersStats));
 
-router.get('/me', authenticateToken, getCurrentUser);
+router.get('/me', authenticateToken, asyncHandler(getCurrentUser));
 
-router.get('/', authenticateToken, requireRole('admin'), getAllUsers);
+router.get('/', authenticateToken, requireRole('admin'), asyncHandler(getAllUsers));
 
-router.post('/activation', activateUser);
-router.get('/activation', activateUser);
+router.post('/activation', asyncHandler(activateUser));
+router.get('/activation', asyncHandler(activateUser));
 
-router.get('/:id', authenticateToken, getUserById);
-router.delete('/:id', authenticateToken, requireRole('admin'), deleteUser);
-router.patch('/:id/role', authenticateToken, requireRole('admin'), updateUserRole);
-router.patch('/:id/stats', authenticateToken, requireSelfOrRole('id', 'admin'), updateUserStats);
+router.get('/:id', authenticateToken, asyncHandler(getUserById));
+router.delete('/:id', authenticateToken, requireRole('admin'), asyncHandler(deleteUser));
+router.patch('/:id/role', authenticateToken, requireRole('admin'), asyncHandler(updateUserRole));
+router.patch('/:id/stats', authenticateToken, requireSelfOrRole('id', 'admin'), asyncHandler(updateUserStats));
 
-router.get('/:id/favourites', authenticateToken, requireSelfOrRole('id'), getUserFavourites);
-router.put('/:id/favourites', authenticateToken, requireSelfOrRole('id'), updateUserFavourites);
+router.get('/:id/favourites', authenticateToken, requireSelfOrRole('id'), asyncHandler(getUserFavourites));
+router.put('/:id/favourites', authenticateToken, requireSelfOrRole('id'), asyncHandler(updateUserFavourites));
 
-router.get('/:id/reported-songs', authenticateToken, requireSelfOrRole('id'), getUserReportedSongs);
-router.put('/:id/reported-songs', authenticateToken, requireSelfOrRole('id'), updateUserReportedSongs);
+router.get('/:id/reported-songs', authenticateToken, requireSelfOrRole('id'), asyncHandler(getUserReportedSongs));
+router.put('/:id/reported-songs', authenticateToken, requireSelfOrRole('id'), asyncHandler(updateUserReportedSongs));
 
 export default router;
