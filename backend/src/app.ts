@@ -1,29 +1,10 @@
-import express from 'express';
+import './env';
+import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import path from 'path';
-import fs from 'fs';
-import dotenv from 'dotenv';
 import { db } from './db';
 import cron from 'node-cron';
 import cookieParser from 'cookie-parser';
-
-(() => {
-    const envName = process.env.NODE_ENV || 'development';
-    const candidates = [
-        path.resolve(process.cwd(), `.env.${envName}`),
-        path.resolve(process.cwd(), '.env'),
-        path.resolve(__dirname, `../.env.${envName}`),
-        path.resolve(__dirname, '../.env'),
-        path.resolve(__dirname, `../../.env.${envName}`),
-        path.resolve(__dirname, '../../.env'),
-    ];
-    for (const p of candidates) {
-        if (fs.existsSync(p)) {
-            dotenv.config({ path: p });
-            break;
-        }
-    }
-})();
 
 declare const PhusionPassenger: undefined | { configure: (opts: { autoInstall: boolean }) => void };
 
@@ -50,7 +31,7 @@ app.use(
             if (!normalized) return callback(null, true);
             if (corsOrigins.includes(normalized)) return callback(null, true);
             console.warn(`[CORS] Blocked origin: ${normalized}. Allowed: ${corsOrigins.join(', ')}`);
-            return callback(new Error('Not allowed by CORS'));
+            return callback(Object.assign(new Error('Not allowed by CORS'), { status: 403 }));
         },
         credentials: true,
     }),
@@ -60,6 +41,11 @@ app.use(cookieParser());
 
 app.use('/api/users', userRoutes);
 app.use('/api/songs', songsRoutes);
+
+// Nieznane adresy API zwracają JSON 404, a nie stronę index.html.
+app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found' });
+});
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -72,11 +58,18 @@ app.use(express.static(path.join(__dirname, 'public')));
     }
 })();
 
+// Utwory leżą w koszu TRASH_RETENTION_DAYS dni (domyślnie 30), licząc od usunięcia (updated_at).
+const TRASH_RETENTION_DAYS = Math.max(0, Number(process.env.TRASH_RETENTION_DAYS ?? 30) || 0);
+
 cron.schedule('0 */2 * * *', async () => {
     try {
-        console.log('Czyszczenie usuniętych utworów z kosza...');
-        await db.query('DELETE FROM songs WHERE deleted_by_idUser IS NOT NULL');
-        console.log('Usunięte utwory zostały wyczyszczone.');
+        const [result]: any = await db.query(
+            'DELETE FROM songs WHERE deleted_by_idUser IS NOT NULL AND updated_at < NOW() - INTERVAL ? DAY',
+            [TRASH_RETENTION_DAYS],
+        );
+        if (result?.affectedRows) {
+            console.log(`Kosz: trwale usunięto ${result.affectedRows} utw. starszych niż ${TRASH_RETENTION_DAYS} dni.`);
+        }
     } catch (err) {
         console.error('Błąd podczas czyszczenia utworów z kosza:', err);
     }
@@ -84,6 +77,23 @@ cron.schedule('0 */2 * * *', async () => {
 
 app.get('*', (_req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// Wspólna obsługa błędów: zamiast wysypać serwer, zwraca 500 (albo status z błędu) i zapisuje szczegóły w logu.
+app.use((err: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+    const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) {
+        console.error(`[${req.method} ${req.originalUrl}]`, err);
+    }
+    if (res.headersSent) {
+        next(err);
+        return;
+    }
+    res.status(status).json({ error: status >= 500 ? 'Błąd serwera, spróbuj ponownie później.' : err.message });
+});
+
+process.on('unhandledRejection', (reason) => {
+    console.error('Nieobsłużony błąd (unhandledRejection):', reason);
 });
 
 if (USE_PASSENGER && typeof PhusionPassenger !== 'undefined') {

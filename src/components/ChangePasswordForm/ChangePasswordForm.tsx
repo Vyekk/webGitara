@@ -13,6 +13,10 @@ const ChangePasswordForm = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        if (newPassword.length < 8) {
+            setMessage('Nowe hasło musi mieć co najmniej 8 znaków.');
+            return;
+        }
         if (newPassword !== confirmPassword) {
             setMessage('Nowe hasła nie są takie same.');
             return;

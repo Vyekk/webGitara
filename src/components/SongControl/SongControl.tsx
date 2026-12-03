@@ -23,6 +23,7 @@ interface SongControlProps {
     onForward: () => void;
     onRepeat: () => void;
     onVolumeChange: () => void;
+    isMuted: boolean;
     defaultBpm: number;
     isStop?: boolean;
     songLength: number;
@@ -36,13 +37,13 @@ const SongControl = ({
     onForward,
     onRepeat,
     onVolumeChange,
+    isMuted,
     songLength,
     currentStep,
     defaultBpm,
     isStop,
 }: SongControlProps) => {
     const [activeButton, setActiveButton] = useState<'play' | 'stop' | null>(null);
-    const [isVolumeMuted, setIsVolumeMuted] = useState(false);
     const { songBpm, setSongBpm } = useContext(Context);
     const songBpmRef = useRef(songBpm);
 
@@ -57,7 +58,8 @@ const SongControl = ({
     }, [songBpm]);
 
     const handleButtonClick = (buttonName: 'play' | 'stop', action: () => void) => {
-        if (currentStep >= songLength - 1) {
+        // Na ostatnim kroku nie ma czego odtwarzać, ale „Stop” ma działać zawsze.
+        if (buttonName === 'play' && currentStep >= songLength - 1) {
             return;
         }
         setActiveButton(buttonName);
@@ -88,27 +90,8 @@ const SongControl = ({
         setActiveButton('stop');
     };
 
-    const handleVolumeMute = () => {
-        if (isVolumeMuted) {
-            setIsVolumeMuted(false);
-            onVolumeChange();
-        } else {
-            setIsVolumeMuted(true);
-            onVolumeChange();
-        }
-    };
-
-    const {
-        onMouseDown: minusMouseDown,
-        onMouseUp: minusMouseUp,
-        onMouseLeave: minusMouseLeave,
-    } = useHoldPress(handleSubstractBpm);
-
-    const {
-        onMouseDown: plusMouseDown,
-        onMouseUp: plusMouseUp,
-        onMouseLeave: plusMouseLeave,
-    } = useHoldPress(handleAddBpm);
+    const minusHoldHandlers = useHoldPress(handleSubstractBpm);
+    const plusHoldHandlers = useHoldPress(handleAddBpm);
 
     return (
         <div className={styles.songControl}>
@@ -137,28 +120,21 @@ const SongControl = ({
             <Button className={styles.repeatButton} onClick={onRepeat} transparent title="Resetuj">
                 <FontAwesomeIcon icon={faRotateLeft} />
             </Button>
-            <Button className={styles.soundButton} transparent onClick={handleVolumeMute} title="Zmień głośność">
-                {isVolumeMuted ? <FontAwesomeIcon icon={faVolumeXmark} /> : <FontAwesomeIcon icon={faVolumeHigh} />}
+            <Button
+                className={styles.soundButton}
+                transparent
+                onClick={onVolumeChange}
+                title={isMuted ? 'Włącz dźwięk' : 'Wycisz'}
+            >
+                {isMuted ? <FontAwesomeIcon icon={faVolumeXmark} /> : <FontAwesomeIcon icon={faVolumeHigh} />}
             </Button>
             <div className={styles.songBpm}>
                 <label htmlFor="songBpm">Bpm utworu:</label>
-                <Button
-                    transparent
-                    onMouseDown={minusMouseDown}
-                    onMouseUp={minusMouseUp}
-                    onMouseLeave={minusMouseLeave}
-                    className={styles.bpmControlButton}
-                >
+                <Button transparent {...minusHoldHandlers} className={styles.bpmControlButton} title="Zwolnij">
                     <FontAwesomeIcon icon={faMinus} />
                 </Button>
                 <div className={styles.songBpmWrapper}>{songBpm}</div>
-                <Button
-                    transparent
-                    onMouseDown={plusMouseDown}
-                    onMouseUp={plusMouseUp}
-                    onMouseLeave={plusMouseLeave}
-                    className={styles.bpmControlButton}
-                >
+                <Button transparent {...plusHoldHandlers} className={styles.bpmControlButton} title="Przyspiesz">
                     <FontAwesomeIcon icon={faPlus} />
                 </Button>
                 <Button className={styles.defaultButton} transparent onClick={handleSetDefaultBpm}>

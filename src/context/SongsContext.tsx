@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Song, Comment } from '../types';
 import { SongsService } from 'services/SongsService';
-import { UsersService } from 'services/UsersService';
 import useRequiredUser from 'utils/useRequiredUser';
 
 type SongBackendDto = {
@@ -39,11 +38,12 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
     const [deletedSongs, setDeletedSongs] = useState<Song[]>([]);
     const user = useRequiredUser();
     const songsService = new SongsService();
-    const userService = new UsersService();
 
     const refreshSongs = async () => {
         const allSongs = await songsService.loadSongs();
-        const deletedSongs = await songsService.loadDeletedSongs();
+        const canSeeDeleted =
+            Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
+        const deletedSongs = canSeeDeleted ? await songsService.loadDeletedSongs() : [];
         setSongs(Array.isArray(allSongs) ? allSongs : []);
         setDeletedSongs(Array.isArray(deletedSongs) ? deletedSongs : []);
     };
@@ -134,7 +134,6 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
     const rateSong = async (songId: string, value: number) => {
         if (!user) throw new Error('Użytkownik niezalogowany.');
         await songsService.rateSong(songId, value, user.idUser);
-        await userService.updateUserSongStats?.();
         await refreshSongs();
     };
 
@@ -147,7 +146,9 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
         const comment = song.comments?.find((c) => c.idComment === commentId);
         if (!comment) throw new Error('Nie znaleziono komentarza.');
 
-        if (comment.author.idUser !== user.idUser) {
+        const isAdminOrModerator =
+            Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
+        if (comment.author.idUser !== user.idUser && !isAdminOrModerator) {
             throw new Error('Nie możesz usunąć cudzego komentarza.');
         }
 

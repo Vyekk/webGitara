@@ -3,21 +3,42 @@ import { Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
 import { Song, Comment, Tablature } from '../types/types';
+import { isPrivileged } from '../middleware/authorize';
+import { recalculateUserStats } from '../utils/userStats';
+import { COMMENT_MAX, parseSongInput } from '../utils/validation';
 
 type DbQueryResult<T> = [T[], any];
 
 export const downloadTablature = async (req: Request, res: ExpressResponse): Promise<void> => {
     const { id } = req.params;
     try {
-        const [rows]: DbQueryResult<any> = await db.query('SELECT title, tablature FROM songs WHERE idSong = ?', [id]);
-        if (!rows.length) {
+        const [rows]: DbQueryResult<any> = await db.query(
+            'SELECT title, tablature, deleted_by_idUser FROM songs WHERE idSong = ?',
+            [id],
+        );
+        if (!rows.length || (rows[0].deleted_by_idUser && !isPrivileged(req.user))) {
             res.status(404).json({ error: 'Song not found' });
             return;
         }
         const song = rows[0];
         const tablature = JSON.parse(song.tablature);
+        // Nagłówek HTTP nie przyjmuje polskich znaków wprost: wersja ASCII jako zapas i pełna nazwa w filename*.
         const filename = `${song.title || 'tablature'}.json`;
-        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        const asciiFilename =
+            filename
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/ł/g, 'l')
+                .replace(/Ł/g, 'L')
+                .replace(/[^\x20-\x7e]/g, '_')
+                .replace(/["\\]/g, '_') || 'tablature.json';
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(filename).replace(
+                /['()*]/g,
+                (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
+            )}`,
+        );
         res.setHeader('Content-Type', 'application/json');
         res.status(200).send(JSON.stringify(tablature, null, 2));
     } catch (err) {
@@ -35,6 +56,10 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
         }
 
         const song = rows[0];
+        if (song.deleted_by_idUser && !isPrivileged(req.user)) {
+            res.status(404).json({ error: 'Song not found' });
+            return;
+        }
         const [ratings]: DbQueryResult<any> = await db.query('SELECT idUser, rating FROM ratings WHERE idSong = ?', [
             song.idSong,
         ]);
@@ -86,6 +111,10 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
 export const getAllSongs = async (req: Request, res: Response): Promise<void> => {
     try {
         const includeDeleted = req.query.deleted === 'true';
+        if (includeDeleted && !isPrivileged(req.user)) {
+            res.status(403).json({ error: 'Brak uprawnień' });
+            return;
+        }
 
         const [songs]: DbQueryResult<any> = await db.query(
             `SELECT * FROM songs WHERE deleted_by_idUser ${includeDeleted ? 'IS NOT NULL' : 'IS NULL'};`,
@@ -139,12 +168,17 @@ export const getAllSongs = async (req: Request, res: Response): Promise<void> =>
 };
 
 export const createSong = async (req: Request, res: Response): Promise<void> => {
-    const { idUser, title, default_bpm, tablature } = req.body;
-
-    if (!idUser || !title || !default_bpm || !tablature) {
-        res.status(400).json({ error: 'Missing required fields' });
+    if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
         return;
     }
+    const idUser = req.user.idUser;
+    const { song, error } = parseSongInput(req.body);
+    if (error || !song) {
+        res.status(400).json({ error });
+        return;
+    }
+    const { title, bpm: default_bpm, tablature } = song;
 
     try {
         const idSong = uuidv4();
@@ -160,13 +194,15 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
 };
 
 export const updateSong = async (req: Request, res: Response): Promise<void> => {
-    const { title, default_bpm, tablature, deleted_by_idUser } = req.body;
+    const { deleted_by_idUser } = req.body;
     const { id } = req.params;
 
-    if (!title || !default_bpm || !tablature) {
-        res.status(400).json({ error: 'Missing required fields' });
+    const { song, error } = parseSongInput(req.body);
+    if (error || !song) {
+        res.status(400).json({ error });
         return;
     }
+    const { title, bpm: default_bpm, tablature } = song;
     try {
         const [currentRows]: any = await db.query('SELECT * FROM songs WHERE idSong = ?', [id]);
         if (!currentRows.length) {
@@ -174,6 +210,23 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
             return;
         }
         const currentSong = currentRows[0];
+
+        const privileged = isPrivileged(req.user);
+        if (currentSong.idUser !== req.user?.idUser && !privileged) {
+            res.status(403).json({ error: 'Nie możesz edytować cudzego utworu' });
+            return;
+        }
+        if (typeof deleted_by_idUser !== 'undefined') {
+            // Przez PUT można tylko przywrócić utwór z kosza (null); do usuwania służy DELETE.
+            if (!privileged) {
+                res.status(403).json({ error: 'Brak uprawnień do przywracania utworów' });
+                return;
+            }
+            if (deleted_by_idUser !== null) {
+                res.status(400).json({ error: 'Nieprawidłowa wartość deleted_by_idUser' });
+                return;
+            }
+        }
 
         const [historyRows]: any = await db.query(
             'SELECT MAX(version_number) as maxVersion FROM songs_history WHERE idSong = ?',
@@ -191,12 +244,15 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
         const params: any[] = [title, default_bpm, JSON.stringify(tablature)];
         if (typeof deleted_by_idUser !== 'undefined') {
             query += ', deleted_by_idUser = ?';
-            params.push(deleted_by_idUser === null || deleted_by_idUser === undefined ? null : deleted_by_idUser);
+            params.push(null);
         }
         query += ' WHERE idSong = ?';
         params.push(id);
 
-        const [result]: any = await db.query(query, params);
+        await db.query(query, params);
+        if (typeof deleted_by_idUser !== 'undefined') {
+            await recalculateUserStats(currentSong.idUser);
+        }
 
         res.json({ message: 'Song updated successfully' });
     } catch (err) {
@@ -214,15 +270,25 @@ export const deleteSong = async (req: Request, res: Response): Promise<void> => 
     }
 
     try {
-        const [result]: any = await db.query('UPDATE songs SET deleted_by_idUser = ? WHERE idSong = ?', [
-            req.user.idUser,
-            id,
-        ]);
-
-        if (result.affectedRows === 0) {
+        const [rows]: DbQueryResult<any> = await db.query(
+            'SELECT idUser FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
+            [id],
+        );
+        if (!rows.length) {
             res.status(404).json({ error: 'Song not found' });
             return;
         }
+        if (rows[0].idUser !== req.user.idUser && !isPrivileged(req.user)) {
+            res.status(403).json({ error: 'Nie możesz usunąć cudzego utworu' });
+            return;
+        }
+
+        // updated_at = moment usunięcia; od niego liczy się czas przechowywania w koszu.
+        await db.query('UPDATE songs SET deleted_by_idUser = ?, updated_at = CURRENT_TIMESTAMP WHERE idSong = ?', [
+            req.user.idUser,
+            id,
+        ]);
+        await recalculateUserStats(rows[0].idUser);
 
         res.json({ message: 'Song marked as deleted successfully' });
     } catch (err) {
@@ -233,14 +299,32 @@ export const deleteSong = async (req: Request, res: Response): Promise<void> => 
 
 export const addCommentToSong = async (req: Request, res: Response): Promise<void> => {
     const { songId } = req.params;
-    const { idUser, content } = req.body;
+    if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+    }
+    const idUser = req.user.idUser;
+    const content = typeof req.body.content === 'string' ? req.body.content.trim() : '';
 
-    if (!idUser || !content) {
-        res.status(400).json({ error: 'Brak wymaganych pól' });
+    if (!content) {
+        res.status(400).json({ error: 'Komentarz nie może być pusty' });
+        return;
+    }
+    if (content.length > COMMENT_MAX) {
+        res.status(400).json({ error: `Komentarz może mieć najwyżej ${COMMENT_MAX} znaków` });
         return;
     }
 
     try {
+        const [songRows]: DbQueryResult<any> = await db.query(
+            'SELECT idSong FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
+            [songId],
+        );
+        if (!songRows.length) {
+            res.status(404).json({ error: 'Song not found' });
+            return;
+        }
+
         const idComment = uuidv4();
         const sql = `
             INSERT INTO comments (idComment, idSong, idUser, content)
@@ -282,13 +366,20 @@ export const deleteCommentFromSong = async (req: Request, res: Response): Promis
     const { songId, commentId } = req.params;
 
     try {
-        const sql = 'DELETE FROM comments WHERE idComment = ? AND idSong = ?';
-        const [result]: any = await db.query(sql, [commentId, songId]);
-
-        if (result.affectedRows === 0) {
+        const [rows]: DbQueryResult<any> = await db.query(
+            'SELECT idUser FROM comments WHERE idComment = ? AND idSong = ?',
+            [commentId, songId],
+        );
+        if (!rows.length) {
             res.status(404).json({ error: 'Komentarz nie znaleziony' });
             return;
         }
+        if (rows[0].idUser !== req.user?.idUser && !isPrivileged(req.user)) {
+            res.status(403).json({ error: 'Nie możesz usunąć cudzego komentarza' });
+            return;
+        }
+
+        await db.query('DELETE FROM comments WHERE idComment = ? AND idSong = ?', [commentId, songId]);
 
         res.json({ message: 'Komentarz usunięty' });
     } catch (err) {
@@ -305,6 +396,7 @@ export const getTopRatedSongs = async (req: Request, res: Response): Promise<voi
                 AVG(r.rating) AS average_rating
             FROM songs s
             LEFT JOIN ratings r ON s.idSong = r.idSong
+            WHERE s.deleted_by_idUser IS NULL
             GROUP BY s.idSong
         `);
 
@@ -359,10 +451,11 @@ export const getTopRatedSongs = async (req: Request, res: Response): Promise<voi
 
 export const saveLastPlayedSong = async (req: Request, res: Response) => {
     try {
-        const { idUser, idSong } = req.body;
+        const idUser = req.user?.idUser;
+        const { idSong } = req.body;
 
         if (!idUser || !idSong) {
-            res.status(400).json({ message: 'idUser i idSong są wymagane' });
+            res.status(400).json({ message: 'idSong jest wymagane' });
             return;
         }
 
@@ -415,7 +508,9 @@ export const getLastPlayedSongs = async (req: Request, res: Response) => {
             return;
         }
 
-        const [songs] = await db.query(`SELECT * FROM songs WHERE idSong IN (?)`, [songIds]);
+        const [songs] = await db.query(`SELECT * FROM songs WHERE idSong IN (?) AND deleted_by_idUser IS NULL`, [
+            songIds,
+        ]);
         const [allUsers]: DbQueryResult<any> = await db.query('SELECT idUser, username FROM users');
         const [allRatings]: DbQueryResult<any> = await db.query('SELECT idSong, idUser, rating FROM ratings');
 
@@ -447,14 +542,28 @@ export const getLastPlayedSongs = async (req: Request, res: Response) => {
 
 export const rateSong = async (req: Request, res: Response): Promise<void> => {
     const { id } = req.params;
-    const { idUser, rating } = req.body;
+    if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+    }
+    const idUser = req.user.idUser;
+    const rating = Number(req.body.rating);
 
-    if (!idUser || !rating) {
-        res.status(400).json({ error: 'Brak wymaganych pól' });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        res.status(400).json({ error: 'Ocena musi być liczbą całkowitą od 1 do 5' });
         return;
     }
 
     try {
+        const [songRows]: DbQueryResult<any> = await db.query(
+            'SELECT idUser FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
+            [id],
+        );
+        if (!songRows.length) {
+            res.status(404).json({ error: 'Song not found' });
+            return;
+        }
+
         const [existing]: any = await db.query('SELECT * FROM ratings WHERE idUser = ? AND idSong = ?', [idUser, id]);
         if (existing.length > 0) {
             await db.query('UPDATE ratings SET rating = ? WHERE idUser = ? AND idSong = ?', [rating, idUser, id]);
@@ -470,6 +579,7 @@ export const rateSong = async (req: Request, res: Response): Promise<void> => {
         const [avgRows]: any = await db.query('SELECT AVG(rating) as avg FROM ratings WHERE idSong = ?', [id]);
         const avg = avgRows[0]?.avg || 0;
         await db.query('UPDATE songs SET average_rating = ? WHERE idSong = ?', [avg, id]);
+        await recalculateUserStats(songRows[0].idUser);
 
         res.status(200).json({ message: 'Ocena zapisana' });
     } catch (err) {

@@ -32,6 +32,10 @@
 .bpmControlButton {
     font-size: 1.5em;
     cursor: pointer;
+    // na telefonie: bez przybliżania podwójnym stuknięciem i zaznaczania tekstu przy przytrzymaniu
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
     transition: all 0.3s ease-in-out;
     &:hover {
         transform: scale(1.2);

@@ -45,8 +45,8 @@ const PasswordResetView = () => {
         e.preventDefault();
         setError(null);
         setInfo(null);
-        if (newPassword.length < 6) {
-            setError('Hasło musi mieć co najmniej 6 znaków.');
+        if (newPassword.length < 8) {
+            setError('Hasło musi mieć co najmniej 8 znaków.');
             return;
         }
         if (newPassword !== repeatPassword) {

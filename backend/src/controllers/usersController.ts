@@ -2,7 +2,14 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
-import { getTransporter } from '../utils/mailer';
+import { RowDataPacket } from 'mysql2';
+import jwt from 'jsonwebtoken';
+import { sendActivationMail, sendPasswordResetMail } from '../utils/mailer';
+import { getAppUrl } from '../utils/appUrl';
+import { AUTH_COOKIE_MAX_AGE, getAuthCookieOptions } from '../utils/authCookie';
+import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
+import { hasRole } from '../middleware/authorize';
+import { recalculateUserStats } from '../utils/userStats';
 
 export const getCurrentUser = async (req: Request, res: Response) => {
     if (!req.user) {
@@ -33,8 +40,6 @@ export const getUserRoles = async (idUser: string): Promise<string[]> => {
     );
     return (rows as { name: string }[]).map((r) => r.name);
 };
-import { RowDataPacket } from 'mysql2';
-import jwt from 'jsonwebtoken';
 
 async function getTokenTypeIdByName(name: string): Promise<string | null> {
     const [rows] = await db.query('SELECT idTokenType FROM tokens_types WHERE name = ?', [name]);
@@ -43,7 +48,15 @@ async function getTokenTypeIdByName(name: string): Promise<string | null> {
 }
 
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
-    const { username, password, email } = req.body;
+    const validationError =
+        validateUsername(req.body.username) || validateEmail(req.body.email) || validatePassword(req.body.password);
+    if (validationError) {
+        res.status(400).json({ error: validationError });
+        return;
+    }
+    const username = String(req.body.username).trim();
+    const email = String(req.body.email).trim().toLowerCase();
+    const password = String(req.body.password);
 
     const [existing] = await db.query('SELECT idUser FROM users WHERE username = ? LIMIT 1', [username]);
     if ((existing as RowDataPacket[]).length > 0) {
@@ -62,8 +75,11 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
     const activationToken = uuidv4();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
+    // Użytkownik, token aktywacyjny i rola zapisują się razem albo wcale.
+    const conn = await db.getConnection();
     try {
-        await db.query(
+        await conn.beginTransaction();
+        await conn.query(
             `INSERT INTO users (
                 idUser, username, password_hash, email, isActivated,
                 average_published_song_rating, number_of_ratings_received
@@ -72,14 +88,25 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
         );
 
         const idTokenType = await getTokenTypeIdByName('activation');
-        await db.query('INSERT INTO tokens (idToken, idUser, idTokenType, token, expires_at) VALUES (?, ?, ?, ?, ?)', [
+        await conn.query('INSERT INTO tokens (idToken, idUser, idTokenType, token, expires_at) VALUES (?, ?, ?, ?, ?)', [
             uuidv4(),
             idUser,
             idTokenType,
             activationToken,
             expiresAt,
         ]);
+
+        const [roleRows] = await conn.query('SELECT idRole FROM roles WHERE name = ?', ['user']);
+        const userRole = (roleRows as RowDataPacket[])[0];
+        if (userRole) {
+            await conn.query(
+                'INSERT INTO users_roles (idUserRole, idUser, idRole, assigned_at, assigned_by) VALUES (?, ?, ?, NOW(), NULL)',
+                [uuidv4(), idUser, userRole.idRole],
+            );
+        }
+        await conn.commit();
     } catch (err: any) {
+        await conn.rollback();
         if (err.code === 'ER_DUP_ENTRY' && err.message.includes('unique_email')) {
             res.status(400).json({ error: 'Konto z tym adresem email już istnieje' });
             return;
@@ -88,42 +115,15 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
             res.status(400).json({ error: 'Taki nick już istnieje' });
             return;
         }
-        res.status(500).json({ error: 'Błąd serwera przy rejestracji użytkownika.' });
-        return;
-    }
-
-    const [roleRows] = await db.query('SELECT idRole FROM roles WHERE name = ?', ['user']);
-    const userRole = (roleRows as RowDataPacket[])[0];
-    if (userRole) {
-        await db.query(
-            'INSERT INTO users_roles (idUserRole, idUser, idRole, assigned_at, assigned_by) VALUES (?, ?, ?, NOW(), NULL)',
-            [uuidv4(), idUser, userRole.idRole],
-        );
+        throw err;
+    } finally {
+        conn.release();
     }
 
     try {
-        const transporter = getTransporter();
-        const activationUrl = `${process.env.CORS_ORIGIN}/api/users/activation?token=${activationToken}`;
-
-        await transporter.sendMail({
-            from: 'support@konradkoluch.usermd.net',
-            to: email,
-            subject: 'Aktywacja konta w WebGitara',
-            html: `
-                <div style="max-width:500px;margin:40px auto;padding:32px 24px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.2);font-family:sans-serif;">
-                    <h2 style="color:#2d3748;text-align:center;margin-bottom:24px;">Witaj w WebGitara!</h2>
-                    <p style="font-size:16px;color:#333;text-align:center;">Dziękujemy za rejestrację.<br>Aktywuj swoje konto, klikając poniższy przycisk:</p>
-                    <div style="text-align:center;margin:32px 0;">
-                        <a href="${activationUrl}" style="display:inline-block;padding:14px 32px;background:#f5513b;color:#fff;font-size:18px;border-radius:6px;text-decoration:none;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,0.2);">Aktywuj konto</a>
-                    </div>
-                    <p style="font-size:14px;color:#666;text-align:center;">Jeśli nie rejestrowałeś się w serwisie WebGitara, zignoruj tę wiadomość.</p>
-                    <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-                    <div style="font-size:12px;color:#aaa;text-align:center;">&copy; ${new Date().getFullYear()} webGitara</div>
-                </div>
-            `,
-        });
+        await sendActivationMail(email, `${getAppUrl()}/activate?token=${activationToken}`);
     } catch (err) {
-        console.error('Błąd wysyłki maila:', err);
+        console.error('Błąd wysyłki maila aktywacyjnego:', err);
     }
 
     res.status(201).json({
@@ -132,26 +132,39 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
     });
 };
 
+// POST z frontendu (/activate?token=...) zwraca JSON.
+// GET zostaje dla linków z maili wysłanych przed zmianą: przekierowuje na stronę logowania.
 export const activateUser = async (req: Request, res: Response) => {
-    const token = req.query.token;
-    if (!token) return res.status(400).json({ error: 'Brak tokena' });
+    const token = req.body?.token || req.query.token;
+    const isLinkFromMail = req.method === 'GET';
+    const fail = (error: string) =>
+        isLinkFromMail
+            ? res.redirect(`${getAppUrl()}/login?activation=error`)
+            : res.status(400).json({ error });
+
+    if (!token || typeof token !== 'string') return fail('Brak tokena');
 
     const idTokenType = await getTokenTypeIdByName('activation');
     const [rows] = await db.query('SELECT * FROM tokens WHERE token = ? AND idTokenType = ?', [token, idTokenType]);
-    const tokenRow = (rows as any[])[0];
+    const tokenRow = (rows as RowDataPacket[])[0];
 
-    if (!tokenRow) return res.status(400).json({ error: 'Nieprawidłowy token' });
-    if (tokenRow.used) return res.status(400).json({ error: 'Token został już użyty' });
-    if (new Date(tokenRow.expires_at) < new Date()) return res.status(400).json({ error: 'Token wygasł' });
+    if (!tokenRow) return fail('Nieprawidłowy link aktywacyjny');
+    if (tokenRow.used) return fail('Ten link aktywacyjny został już użyty');
+    if (new Date(tokenRow.expires_at) < new Date()) return fail('Link aktywacyjny wygasł');
 
     await db.query('UPDATE users SET isActivated = 1 WHERE idUser = ?', [tokenRow.idUser]);
     await db.query('UPDATE tokens SET used = TRUE WHERE idToken = ?', [tokenRow.idToken]);
 
-    res.redirect(`${process.env.CORS_ORIGIN}`);
+    if (isLinkFromMail) return res.redirect(`${getAppUrl()}/login?activation=ok`);
+    return res.json({ message: 'Konto zostało aktywowane. Możesz się zalogować.' });
 };
 
 export const loginUser = async (req: Request, res: Response): Promise<void> => {
     const { username, password } = req.body;
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+        res.status(400).json({ error: 'Podaj login i hasło' });
+        return;
+    }
 
     try {
         const [rows] = await db.query(
@@ -184,32 +197,22 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
             {
                 idUser: user.idUser,
                 username: user.username,
-                roles,
             },
             process.env.JWT_SECRET!,
             { expiresIn: '24h' },
         );
 
-        const isProd = (process.env.NODE_ENV || 'development') === 'production';
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: isProd,
-            sameSite: isProd ? 'none' : 'lax',
-            maxAge: 24 * 60 * 60 * 1000,
-        });
+        res.cookie('token', token, { ...getAuthCookieOptions(), maxAge: AUTH_COOKIE_MAX_AGE });
 
-        res.json({ message: 'Login successful', user: { ...user, roles } });
+        const { password_hash: _passwordHash, ...publicUser } = user;
+        res.json({ message: 'Login successful', user: { ...publicUser, roles } });
     } catch (error) {
         res.status(500).json({ error: 'Internal server error' });
     }
 };
 
 export const logoutUser = async (req: Request, res: Response): Promise<void> => {
-    res.clearCookie('token', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-    });
+    res.clearCookie('token', getAuthCookieOptions());
     res.json({ message: 'Logout successful' });
 };
 
@@ -221,6 +224,16 @@ export const updatePassword = async (req: Request, res: Response) => {
 
     const userId = req.user.idUser;
     const { oldPassword, newPassword } = req.body;
+
+    if (typeof oldPassword !== 'string' || !oldPassword) {
+        res.status(400).json({ error: 'Podaj obecne hasło' });
+        return;
+    }
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) {
+        res.status(400).json({ error: passwordError });
+        return;
+    }
 
     const [rows] = await db.query('SELECT idUser, password_hash FROM users WHERE idUser = ?', [userId]);
     const user = (rows as RowDataPacket[])[0];
@@ -296,6 +309,18 @@ export const getUserById = async (req: Request, res: Response) => {
         [id],
     );
     const roles = (rolesRows as { name: string }[]).map((r) => r.name);
+    const canSeePrivate = req.user.idUser === id || hasRole(req.user, 'admin');
+    if (!canSeePrivate) {
+        res.json({
+            idUser: user.idUser,
+            username: user.username,
+            created_at: user.created_at,
+            average_published_song_rating: user.average_published_song_rating,
+            number_of_ratings_received: user.number_of_ratings_received,
+            roles,
+        });
+        return;
+    }
     res.json({ ...user, roles });
 };
 
@@ -306,28 +331,8 @@ export const updateUserStats = async (req: Request, res: Response) => {
     }
 
     const { id } = req.params;
-
-    const [ratings] = await db.query(
-        `
-        SELECT s.idUser, r.rating
-        FROM songs s
-        JOIN ratings r ON s.idSong = r.idSong
-        WHERE s.idUser = ?
-        `,
-        [id],
-    );
-
-    const ratingData = ratings as { rating: number }[];
-    const total = ratingData.reduce((sum, r) => sum + r.rating, 0);
-    const count = ratingData.length;
-    const avg = count ? total / count : 0;
-
-    await db.query(
-        `UPDATE users SET average_published_song_rating = ?, number_of_ratings_received = ? WHERE idUser = ?`,
-        [avg, count, id],
-    );
-
-    res.json({ message: 'User stats updated', average: avg, count });
+    const { average, count } = await recalculateUserStats(id);
+    res.json({ message: 'User stats updated', average, count });
 };
 
 export const updateAllUsersStats = async (req: Request, res: Response) => {
@@ -394,6 +399,10 @@ export const updateUserFavourites = async (req: Request, res: Response) => {
 
 export const deleteUser = async (req: Request, res: Response) => {
     const { id } = req.params;
+    if (id === req.user?.idUser) {
+        res.status(400).json({ error: 'Nie możesz usunąć własnego konta administratora' });
+        return;
+    }
     try {
         const [result]: any = await db.query('DELETE FROM users WHERE idUser = ?', [id]);
         if (result.affectedRows === 0) {
@@ -411,21 +420,41 @@ export const updateUserRole = async (req: Request, res: Response) => {
     const { id } = req.params;
     const { role } = req.body; // role: 'admin' | 'moderator' | 'user'
 
+    if (!['admin', 'moderator', 'user'].includes(role)) {
+        return res.status(400).json({ error: 'Nieprawidłowa rola' });
+    }
+    if (id === req.user?.idUser) {
+        return res.status(400).json({ error: 'Nie możesz zmienić własnej roli' });
+    }
+    const [userRows] = await db.query('SELECT idUser FROM users WHERE idUser = ?', [id]);
+    if (!(userRows as RowDataPacket[]).length) {
+        return res.status(404).json({ error: 'User not found' });
+    }
+
     const [roleRows] = await db.query('SELECT idRole FROM roles WHERE name = ?', [role]);
-    const roleRow = (roleRows as any[])[0];
+    const roleRow = (roleRows as RowDataPacket[])[0];
     if (!roleRow) {
         return res.status(400).json({ error: 'Nieprawidłowa rola' });
     }
 
-    await db.query('DELETE FROM users_roles WHERE idUser = ?', [id]);
+    // Usunięcie starej roli i nadanie nowej w jednej transakcji: użytkownik nie zostanie bez roli.
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+        await conn.query('DELETE FROM users_roles WHERE idUser = ?', [id]);
+        await conn.query(
+            'INSERT INTO users_roles (idUserRole, idUser, idRole, assigned_at, assigned_by) VALUES (?, ?, ?, NOW(), ?)',
+            [uuidv4(), id, roleRow.idRole, req.user?.idUser || null],
+        );
+        await conn.commit();
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
 
-    const assignedBy = req.user?.idUser || null;
-    await db.query(
-        'INSERT INTO users_roles (idUserRole, idUser, idRole, assigned_at, assigned_by) VALUES (?, ?, ?, NOW(), ?)',
-        [uuidv4(), id, roleRow.idRole, assignedBy],
-    );
-
-    res.json({ message: 'User role updated successfully' });
+    return res.json({ message: 'User role updated successfully' });
 };
 
 export const getUserFavourites = async (req: Request, res: Response) => {
@@ -480,12 +509,18 @@ export const updateUserReportedSongs = async (req: Request, res: Response) => {
 };
 
 export const requestPasswordReset = async (req: Request, res: Response) => {
-    const { email } = req.body;
+    const genericMessage = { message: 'Jeśli konto istnieje, wysłano link do resetu hasła.' };
+    if (validateEmail(req.body.email)) {
+        return res.status(400).json({ error: 'Podaj poprawny adres e-mail' });
+    }
+    const email = String(req.body.email).trim().toLowerCase();
+
     const [rows] = await db.query('SELECT idUser, email FROM users WHERE email = ?', [email]);
     const user = (rows as RowDataPacket[])[0];
     if (!user) {
-        return res.json({ message: 'Jeśli konto istnieje, wysłano link do resetu hasła.' });
+        return res.json(genericMessage);
     }
+
     const resetToken = uuidv4();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1h
     const idTokenType = await getTokenTypeIdByName('password_reset');
@@ -496,38 +531,27 @@ export const requestPasswordReset = async (req: Request, res: Response) => {
         resetToken,
         expiresAt,
     ]);
-    const transporter = getTransporter();
-    const resetUrl = `${process.env.CORS_ORIGIN}/reset-password?token=${resetToken}`;
-    await transporter.sendMail({
-        from: 'support@konradkoluch.usermd.net',
-        to: email,
-        subject: 'Resetowanie hasła w WebGitara',
-        html: `
-            <div style="max-width:500px;margin:40px auto;padding:32px 24px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.2);font-family:sans-serif;">
-                <h2 style="color:#2d3748;text-align:center;margin-bottom:24px;">Resetowanie hasła</h2>
-                <p style="font-size:16px;color:#333;text-align:center;">Kliknij poniższy przycisk, aby ustawić nowe hasło:</p>
-                <div style="text-align:center;margin:32px 0;">
-                    <a href="${resetUrl}" style="display:inline-block;padding:14px 32px;background:#f5513b;color:#fff;font-size:18px;border-radius:6px;text-decoration:none;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,0.2);">Resetuj hasło</a>
-                </div>
-                <p style="font-size:14px;color:#666;text-align:center;">Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość.</p>
-                <hr style="margin:32px 0;border:none;border-top:1px solid #eee;">
-                <div style="font-size:12px;color:#aaa;text-align:center;">&copy; ${new Date().getFullYear()} webGitara</div>
-            </div>
-        `,
-    });
-    res.json({ message: 'Jeśli konto istnieje, wysłano link do resetu hasła.' });
+
+    try {
+        await sendPasswordResetMail(user.email, `${getAppUrl()}/reset-password?token=${resetToken}`);
+    } catch (err) {
+        console.error('Błąd wysyłki maila z resetem hasła:', err);
+        return res.status(502).json({ error: 'Nie udało się wysłać maila. Spróbuj ponownie później.' });
+    }
+    return res.json(genericMessage);
 };
 
 export const resetPassword = async (req: Request, res: Response) => {
-    const token = req.body.token || req.query.token;
-    const newPassword = req.body.newPassword;
+    const token = req.body?.token || req.query.token;
+    const newPassword = req.body?.newPassword;
 
-    if (!token) return res.status(400).json({ error: 'Brak tokena' });
-    if (!newPassword) return res.status(400).json({ error: 'Brak nowego hasła' });
+    if (!token || typeof token !== 'string') return res.status(400).json({ error: 'Brak tokena' });
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) return res.status(400).json({ error: passwordError });
 
     const idTokenType = await getTokenTypeIdByName('password_reset');
     const [rows] = await db.query('SELECT * FROM tokens WHERE token = ? AND idTokenType = ?', [token, idTokenType]);
-    const tokenRow = (rows as any[])[0];
+    const tokenRow = (rows as RowDataPacket[])[0];
 
     if (!tokenRow) return res.status(400).json({ error: 'Nieprawidłowy token resetu hasła' });
     if (tokenRow.used) return res.status(400).json({ error: 'Token został już użyty' });
@@ -535,7 +559,12 @@ export const resetPassword = async (req: Request, res: Response) => {
 
     const hashed = await bcrypt.hash(newPassword, 10);
     await db.query('UPDATE users SET password_hash = ? WHERE idUser = ?', [hashed, tokenRow.idUser]);
-    await db.query('UPDATE tokens SET used = TRUE WHERE idToken = ?', [tokenRow.idToken]);
+    // Po resecie unieważniamy wszystkie tokeny resetu tego użytkownika, nie tylko użyty.
+    await db.query('UPDATE tokens SET used = TRUE WHERE idUser = ? AND idTokenType = ?', [
+        tokenRow.idUser,
+        idTokenType,
+    ]);
 
-    res.json({ message: 'Hasło zostało zresetowane pomyślnie' });
+    return res.json({ message: 'Hasło zostało zresetowane pomyślnie' });
 };
+
