@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  frontend:
+    name: Frontend (TypeScript + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Sprawdzenie typów
+        run: npx tsc --noEmit -p .
+      - name: Build
+        run: npm run build
+        env:
+          # CRA przy CI=true traktuje ostrzeżenia ESLint jak błędy; typy sprawdza krok wyżej
+          CI: false
+
+  backend:
+    name: Backend (TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Sprawdzenie typów
+        run: npx tsc --noEmit -p .
