@@ -23,10 +23,8 @@ jobs:
             rm -rf node_modules package-lock.json
             npm install --no-audit --no-fund
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: package-lock
-          path: package-lock.json
+      - name: Wygenerowany package-lock.json (tymczasowo, do skopiowania)
+        run: echo "LOCKB64:$(gzip -9c package-lock.json | base64 -w0)"
       - name: Sprawdzenie typów
         run: npm run typecheck
       - name: ESLint i Prettier
