@@ -7,7 +7,7 @@ on:
 
 jobs:
   frontend:
-    name: Frontend (TypeScript + build)
+    name: Frontend (TypeScript, lint, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,14 +15,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      # TYMCZASOWO: po zmianie zależności (przejście na Vite) package-lock.json powstaje w CI
+      - name: Instalacja
+        run: |
+          if ! npm ci --no-audit --no-fund; then
+            echo "::warning::package-lock.json nie pasuje do package.json, generuję nowy"
+            rm -rf node_modules package-lock.json
+            npm install --no-audit --no-fund
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-lock
+          path: package-lock.json
       - name: Sprawdzenie typów
-        run: npx tsc --noEmit -p .
+        run: npm run typecheck
+      - name: ESLint i Prettier
+        run: npm run lint
       - name: Build
         run: npm run build
-        env:
-          # CRA przy CI=true traktuje ostrzeżenia ESLint jak błędy; typy sprawdza krok wyżej
-          CI: false
 
   backend:
     name: Backend (TypeScript)
