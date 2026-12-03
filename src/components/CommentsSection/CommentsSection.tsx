@@ -3,26 +3,31 @@ import styles from 'components/CommentsSection/CommentsSection.module.scss';
 import SongsLibrary from 'components/SongsLibrary/SongsLibrary';
 import { ModalContext } from 'components/Modal/ModalContext';
 import Title from 'components/Title/Title';
-import { useContext, useState } from 'react';
-import { Song } from 'types';
+import { useContext, useEffect, useState } from 'react';
+import { Song, SongSummary } from 'types';
 import useRequiredUser from 'utils/useRequiredUser';
 import { useSongs } from 'context/SongsContext';
 import { v4 as uuidv4 } from 'uuid';
 import { SongsService } from 'services/SongsService';
 
 type CommentsSectionProps = {
-    song: Song;
+    song: SongSummary;
 };
 
 const CommentsSection = ({ song }: CommentsSectionProps) => {
-    const [commentedSong, setCommentedSong] = useState<Song>(song);
+    const [commentedSong, setCommentedSong] = useState<Song | null>(null);
     const [isCommenting, setIsCommenting] = useState(false);
     const { openModal, setModal } = useContext(ModalContext);
     const { addCommentToSong, deleteCommentFromSong } = useSongs();
     const songsService = new SongsService();
     const user = useRequiredUser();
-    const canModerate =
-        Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
+
+    // Lista utworów nie zawiera treści komentarzy, więc pobieramy pełny utwór.
+    useEffect(() => {
+        new SongsService().getSongById(song.idSong).then(setCommentedSong);
+    }, [song.idSong]);
+
+    const canModerate = Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
 
     const handleAddComment = () => {
         setIsCommenting(true);
@@ -95,8 +100,10 @@ const CommentsSection = ({ song }: CommentsSectionProps) => {
                 <Title tag="h4" orange>
                     Komentarze
                 </Title>
-                {!commentedSong.comments && <div className={styles.noComments}>Brak komentarzy</div>}
-                {commentedSong.comments?.map((comment, index) => (
+                {commentedSong && !commentedSong.comments?.length && (
+                    <div className={styles.noComments}>Brak komentarzy</div>
+                )}
+                {commentedSong?.comments?.map((comment, index) => (
                     <div className={styles.commentContainer} key={index}>
                         <div className={styles.comment}>
                             <div className={styles.commentContent}>{comment.content}</div>

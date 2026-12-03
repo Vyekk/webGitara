@@ -10,7 +10,7 @@ import Fretboard from 'components/Fretboard/Fretboard';
 import { Context } from 'views/PlayView/PlayView';
 import { setupSamplePlayer, playNote, disposeSamplePlayer } from 'utils/playNote';
 import { start, Volume } from 'tone';
-import { useSongs } from 'context/SongsContext';
+import { SongsService } from 'services/SongsService';
 import API_URL from 'config';
 
 const GuitarView = () => {
@@ -31,7 +31,6 @@ const GuitarView = () => {
         nextStep: TabNote[] | null;
     }>();
     const { isFretboardReversed } = useContext(Context);
-    const { songs } = useSongs();
 
     useEffect(() => {
         const volume = new Volume(0).toDestination();
@@ -114,24 +113,29 @@ const GuitarView = () => {
         }
     };
 
+    // Pełny utwór (z tabulaturą) pobieramy po id z adresu; lista utworów zawiera tylko podstawowe dane.
     useEffect(() => {
-        if (!songs || songs.length === 0) {
-            return;
-        }
         const songId = location.pathname.split('/').pop();
-        const foundSong = songs.find((s) => s.idSong === songId);
-        if (!foundSong) {
-            // Brak utworu (zły link albo utwór w koszu): pokazujemy komunikat „Brak danego utworu”.
-            handleClickStop();
+        let isCurrent = true;
+        handleClickStop();
+        if (!songId) {
             setSong(null);
             return;
         }
-
-        setSong(foundSong);
-        setSongBpm(foundSong.bpm);
-        setSongDefaultBpm(foundSong.bpm);
-        setCurrentStep(0);
-    }, [songs, location.pathname]);
+        new SongsService().getSongById(songId).then((foundSong) => {
+            if (!isCurrent) return;
+            // Brak utworu (zły link albo utwór w koszu): pokazujemy komunikat „Brak danego utworu”.
+            setSong(foundSong);
+            if (foundSong) {
+                setSongBpm(foundSong.bpm);
+                setSongDefaultBpm(foundSong.bpm);
+            }
+            setCurrentStep(0);
+        });
+        return () => {
+            isCurrent = false;
+        };
+    }, [location.pathname]);
 
     const getCurrentStepInfo = (currentStep: number): TabNote[] | null => {
         const tablature = song?.tablature;

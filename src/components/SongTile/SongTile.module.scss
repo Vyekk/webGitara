@@ -129,3 +129,15 @@
 .hidden {
     display: none;
 }
+
+// Na ekranach dotykowych nie ma najechania myszą, więc ikony (ulubione, zgłoś, edycja, usuwanie)
+// są widoczne cały czas.
+@media (hover: none) {
+    .liked,
+    .unliked,
+    .reported,
+    .unreported,
+    .managementButtons {
+        display: flex;
+    }
+}

@@ -5,7 +5,7 @@ import { Rating } from 'components/Rating/Rating';
 import styles from 'components/SongTile/SongTile.module.scss';
 import Title from 'components/Title/Title';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faComment,
@@ -14,13 +14,14 @@ import {
     faPenToSquare,
     faTrash,
     faTrashCanArrowUp,
+    faCheck,
 } from '@fortawesome/free-solid-svg-icons';
 import { useSongs } from 'context/SongsContext';
 import { useAuth } from 'context/AuthContext';
 import useRequiredUser from 'utils/useRequiredUser';
 
 type SongTileProps = {
-    song: Song;
+    song: SongSummary;
     isLarge?: boolean;
 };
 
@@ -38,7 +39,7 @@ const SongTile = ({ song, isLarge }: SongTileProps) => {
         managementButtonsRef.current?.classList.add(styles.hoverItem);
         setIsHover(true);
     };
-    const { deleteSong, restoreSong } = useSongs();
+    const { deleteSong, restoreSong, reportedSongIds, dismissReports, canModerate } = useSongs();
     const user = useRequiredUser();
     const { toggleFavourite, isFavourite, toggleReported, isReported } = useAuth();
     const liked = isFavourite(song.idSong);
@@ -52,14 +53,29 @@ const SongTile = ({ song, isLarge }: SongTileProps) => {
         setIsHover(false);
     };
 
+    const showError = (message: string) => setErrorMessage({ message });
+
     const handleLikeClick = (event: React.MouseEvent) => {
         event.stopPropagation();
-        toggleFavourite(song.idSong);
+        toggleFavourite(song.idSong).catch(() => showError('Nie udało się zapisać ulubionych. Spróbuj ponownie.'));
     };
 
     const handleReportClick = (event: React.MouseEvent) => {
         event.stopPropagation();
-        toggleReported(song.idSong);
+        if (!reported && !window.confirm(`Zgłosić utwór „${song.songTitle}” moderatorom?`)) return;
+        toggleReported(song.idSong).catch(() => showError('Nie udało się zapisać zgłoszenia. Spróbuj ponownie.'));
+    };
+
+    const handleRestoreClick = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        restoreSong(song.idSong).catch(() => showError('Nie udało się przywrócić utworu.'));
+    };
+
+    const handleDismissReportsClick = (event: React.MouseEvent) => {
+        event.stopPropagation();
+        const question = `Uznać zgłoszenia utworu „${song.songTitle}” za bezpodstawne? Utwór zostanie.`;
+        if (!window.confirm(question)) return;
+        dismissReports(song.idSong).catch(() => showError('Nie udało się odrzucić zgłoszeń.'));
     };
 
     const handleCommentsClick = (event: React.MouseEvent) => {
@@ -89,7 +105,8 @@ const SongTile = ({ song, isLarge }: SongTileProps) => {
             return;
         }
 
-        deleteSong(song.idSong);
+        if (!window.confirm(`Usunąć utwór „${song.songTitle}”? Trafi do kosza.`)) return;
+        deleteSong(song.idSong).catch(() => showError('Nie udało się usunąć utworu.'));
     };
 
     const handleOpenModal = (content: ReactNode) => {
@@ -154,8 +171,13 @@ const SongTile = ({ song, isLarge }: SongTileProps) => {
                 {Array.isArray(user.roles) &&
                 (user.roles.includes('admin') || user.roles.includes('moderator')) &&
                 !!song.deleted_by_idUser ? (
-                    <div className={styles.delete} onClick={() => restoreSong(song.idSong)}>
+                    <div className={styles.delete} onClick={handleRestoreClick} title="Przywróć z kosza">
                         <FontAwesomeIcon icon={faTrashCanArrowUp} />
+                    </div>
+                ) : null}
+                {canModerate && !song.deleted_by_idUser && reportedSongIds.includes(song.idSong) ? (
+                    <div className={styles.modify} onClick={handleDismissReportsClick} title="Odrzuć zgłoszenia">
+                        <FontAwesomeIcon icon={faCheck} />
                     </div>
                 ) : null}
             </div>

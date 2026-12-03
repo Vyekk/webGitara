@@ -1,4 +1,4 @@
-import { Song, Comment } from 'types';
+import { Song, SongSummary, Comment } from 'types';
 import axios from 'axios';
 import API_URL from 'config';
 
@@ -12,18 +12,20 @@ export class SongsService {
             return null;
         }
     }
-    async loadSongs(): Promise<Song[]> {
+    async loadSongs(): Promise<SongSummary[]> {
         try {
-            const response = await axios.get<Song[]>(`${API_URL}/api/songs`);
+            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs`);
             return response.data;
         } catch (error) {
             console.error('Błąd podczas pobierania piosenek:', error);
             return [];
         }
     }
-    async loadDeletedSongs(): Promise<Song[]> {
+    async loadDeletedSongs(): Promise<SongSummary[]> {
         try {
-            const response = await axios.get<Song[]>(`${API_URL}/api/songs?deleted=true`, { withCredentials: true });
+            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs?deleted=true`, {
+                withCredentials: true,
+            });
             return response.data;
         } catch (error) {
             console.error('Błąd podczas pobierania piosenek:', error);
@@ -83,9 +85,9 @@ export class SongsService {
         }
     }
 
-    async getTopRatedSongs(): Promise<Song[]> {
+    async getTopRatedSongs(): Promise<SongSummary[]> {
         try {
-            const response = await axios.get<Song[]>(`${API_URL}/api/songs/top-rated`, {
+            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs/top-rated`, {
                 withCredentials: true,
             });
             return response.data;
@@ -110,9 +112,9 @@ export class SongsService {
         }
     }
 
-    async getLastPlayedSongs(idUser: string): Promise<Song[]> {
+    async getLastPlayedSongs(idUser: string): Promise<SongSummary[]> {
         try {
-            const response = await axios.get<Song[]>(`${API_URL}/api/songs/last-played/${idUser}`, {
+            const response = await axios.get<SongSummary[]>(`${API_URL}/api/songs/last-played/${idUser}`, {
                 withCredentials: true,
             });
             return response.data;
@@ -161,6 +163,14 @@ export class SongsService {
             console.error('Błąd podczas pobierania konkretnej wersji historii utworu:', error);
             throw error;
         }
+    }
+
+    async restoreSong(idSong: string): Promise<void> {
+        await axios.post(`${API_URL}/api/songs/${idSong}/restore`, {}, { withCredentials: true });
+    }
+
+    async dismissSongReports(idSong: string): Promise<void> {
+        await axios.delete(`${API_URL}/api/songs/${idSong}/reports`, { withCredentials: true });
     }
 
     async getAllReportedSongs(): Promise<Array<{ idSong: string }>> {

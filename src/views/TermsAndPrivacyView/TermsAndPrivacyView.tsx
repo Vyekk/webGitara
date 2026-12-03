@@ -3,6 +3,10 @@ import Header from 'components/Header/Header';
 import styles from './TermsAndPrivacyView.module.scss';
 import Section from 'components/Section/Section';
 
+// Dane administratora danych osobowych wyświetlane w polityce prywatności.
+const ADMIN_NAME = 'Konrad Koluch';
+const CONTACT_EMAIL = 'support@konradkoluch.usermd.net';
+
 const TermsAndPrivacyView = () => {
     return (
         <>
@@ -107,7 +111,7 @@ const TermsAndPrivacyView = () => {
                             <strong>1. Administrator danych osobowych</strong>
                             <br />
                             Administratorem danych osobowych użytkowników aplikacji webGitara (dalej: „Aplikacja”) jest
-                            [Twoja firma / Imię i nazwisko], z siedzibą w [adres], kontakt: [adres e-mail].
+                            {ADMIN_NAME}, kontakt: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
                         </p>
                         <p>
                             <strong>2. Zakres zbieranych danych</strong>
@@ -164,7 +168,10 @@ const TermsAndPrivacyView = () => {
                             <ul>
                                 <li>dostępu do swoich danych,</li>
                                 <li>ich sprostowania,</li>
-                                <li>usunięcia („prawo do bycia zapomnianym”),</li>
+                                <li>
+                                    usunięcia („prawo do bycia zapomnianym”): konto można usunąć samodzielnie w
+                                    Ustawieniach → Moje konto → Usuń konto,
+                                </li>
                                 <li>ograniczenia przetwarzania,</li>
                                 <li>przenoszenia danych,</li>
                                 <li>wniesienia sprzeciwu,</li>
@@ -176,8 +183,10 @@ const TermsAndPrivacyView = () => {
                         <p>
                             <strong>7. Przechowywanie danych</strong>
                             <br />
-                            Dane będą przechowywane przez okres istnienia konta użytkownika oraz przez 6 miesięcy po
-                            jego usunięciu w celach archiwalnych i bezpieczeństwa.
+                            Dane są przechowywane przez okres istnienia konta. Po usunięciu konta dane (w tym utwory,
+                            komentarze i oceny) są usuwane z bazy od razu; mogą jeszcze przez pewien czas pozostać w
+                            kopiach zapasowych serwera, po czym są nadpisywane. Konta, które nie zostały aktywowane w
+                            ciągu 7 dni od rejestracji, są usuwane automatycznie.
                         </p>
                         <p>
                             <strong>8. Pliki cookies</strong>
@@ -200,7 +209,7 @@ const TermsAndPrivacyView = () => {
                         <p>
                             <strong>10. Kontakt w sprawie prywatności</strong>
                             <br />W przypadku pytań dotyczących polityki prywatności lub przetwarzania danych prosimy o
-                            kontakt: [adres e-mail].
+                            kontakt: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
                         </p>
                     </section>
                 </div>

@@ -14,6 +14,7 @@ import { ModalContext } from 'components/Modal/ModalContext';
 import { convertTablatureToFormData } from 'utils/tablatureConverters';
 import { useSongs } from 'context/SongsContext';
 import useRequiredUser from 'utils/useRequiredUser';
+import { SongsService } from 'services/SongsService';
 
 const TablatureEditorView = () => {
     const [song, setSong] = useState<Song | null>(null);
@@ -70,29 +71,35 @@ const TablatureEditorView = () => {
         openModal();
     };
 
+    // Pełny utwór (z tabulaturą) pobieramy po id z adresu. Zależność od `songs` sprawia,
+    // że po zapisie (odświeżenie listy) edytor wczytuje zapisaną wersję.
     useEffect(() => {
         songReset();
-        if (!songs || songs.length === 0) {
-            return;
-        }
-        const songId = location.pathname.split('/').pop();
-        const foundSong = songs.find((s) => s.idSong === songId);
-        if (!foundSong) {
-            navigate(`/play/edit`);
-            return;
-        }
-        if (
-            foundSong.idUser !== user.idUser &&
-            !(Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator')))
-        ) {
-            setErrorMessage({ message: 'Nie masz uprawnień do edycji tego utworu' });
-            navigate('/play/edit');
-            return;
-        }
+        const songId = location.pathname.match(/\/edit\/([^/]+)$/)?.[1];
+        if (!songId) return;
+        let isCurrent = true;
+        new SongsService().getSongById(songId).then((foundSong) => {
+            if (!isCurrent) return;
+            if (!foundSong) {
+                navigate(`/play/edit`);
+                return;
+            }
+            if (
+                foundSong.idUser !== user.idUser &&
+                !(Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator')))
+            ) {
+                setErrorMessage({ message: 'Nie masz uprawnień do edycji tego utworu' });
+                navigate('/play/edit');
+                return;
+            }
 
-        setSong(foundSong);
-        setNewSongBpm(foundSong.bpm);
-        setNewSongTitle(foundSong.songTitle);
+            setSong(foundSong);
+            setNewSongBpm(foundSong.bpm);
+            setNewSongTitle(foundSong.songTitle);
+        });
+        return () => {
+            isCurrent = false;
+        };
     }, [songs, location.pathname]);
 
     useEffect(() => {

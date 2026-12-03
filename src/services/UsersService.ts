@@ -2,6 +2,13 @@ import { User } from 'types';
 import axios from 'axios';
 import API_URL from 'config';
 
+// Komunikat błędu z serwera (pole „error” albo tekst z limitera prób), w przeciwnym razie ogólny.
+const serverError = (error: unknown, fallback = 'Coś poszło nie tak, spróbuj ponownie.'): Error => {
+    const data = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const message = typeof data === 'string' ? data : data?.error;
+    return new Error(message || fallback);
+};
+
 export class UsersService {
     async getCurrentUser(): Promise<User | null> {
         try {
@@ -152,6 +159,44 @@ export class UsersService {
             await axios.patch(`${API_URL}/api/users/stats`, {}, { withCredentials: true });
         } catch (error: unknown) {
             console.error('Błąd podczas aktualizacji statystyk wszystkich użytkowników:', error);
+        }
+    }
+
+    async resendActivation(login: string): Promise<string> {
+        try {
+            const response = await axios.post(`${API_URL}/api/users/activation-requests`, { login });
+            return response.data.message;
+        } catch (error) {
+            throw serverError(error);
+        }
+    }
+
+    async requestEmailChange(newEmail: string, password: string): Promise<string> {
+        try {
+            const response = await axios.patch(
+                `${API_URL}/api/users/me/email`,
+                { newEmail, password },
+                { withCredentials: true },
+            );
+            return response.data.message;
+        } catch (error) {
+            throw serverError(error);
+        }
+    }
+
+    async confirmEmailChange(token: string): Promise<void> {
+        try {
+            await axios.post(`${API_URL}/api/users/email-confirmation`, { token });
+        } catch (error) {
+            throw serverError(error);
+        }
+    }
+
+    async deleteOwnAccount(password: string): Promise<void> {
+        try {
+            await axios.delete(`${API_URL}/api/users/me`, { data: { password }, withCredentials: true });
+        } catch (error) {
+            throw serverError(error);
         }
     }
 }

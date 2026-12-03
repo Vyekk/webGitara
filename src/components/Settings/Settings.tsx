@@ -8,6 +8,8 @@ import { UsersService } from 'services/UsersService';
 import { useAuth } from 'context/AuthContext';
 import useRequiredUser from 'utils/useRequiredUser';
 import ChangePasswordForm from 'components/ChangePasswordForm/ChangePasswordForm';
+import ChangeEmailForm from 'components/ChangeEmailForm/ChangeEmailForm';
+import DeleteAccountForm from 'components/DeleteAccountForm/DeleteAccountForm';
 
 const Settings = () => {
     const [settingsScreen, setSettingsScreen] = useState('myAccount');
@@ -85,8 +87,12 @@ const Settings = () => {
                 </ul>
             </div>
             <div className={styles.settingsContentRight}>
-                <Title tag="h4">Zmień dane</Title>
+                <Title tag="h4">Zmień hasło</Title>
                 <ChangePasswordForm />
+                <Title tag="h4">Zmień e-mail</Title>
+                <ChangeEmailForm />
+                <Title tag="h4">Usuń konto</Title>
+                <DeleteAccountForm />
             </div>
         </div>
     );

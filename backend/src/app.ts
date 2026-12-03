@@ -5,6 +5,7 @@ import path from 'path';
 import { db } from './db';
 import cron from 'node-cron';
 import cookieParser from 'cookie-parser';
+import { securityHeaders } from './middleware/securityHeaders';
 
 declare const PhusionPassenger: undefined | { configure: (opts: { autoInstall: boolean }) => void };
 
@@ -18,6 +19,7 @@ import songsRoutes from './routes/songs';
 
 const app = express();
 app.disable('x-powered-by');
+app.use(securityHeaders);
 
 const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000,http://127.0.0.1:3000')
     .split(',')
@@ -72,6 +74,25 @@ cron.schedule('0 */2 * * *', async () => {
         }
     } catch (err) {
         console.error('Błąd podczas czyszczenia utworów z kosza:', err);
+    }
+});
+
+// Raz dziennie: konta nieaktywowane dłużej niż UNACTIVATED_ACCOUNT_DAYS dni (domyślnie 7)
+// oraz zużyte albo wygasłe tokeny (aktywacja, reset hasła, zmiana e-maila) starsze niż tydzień.
+const UNACTIVATED_ACCOUNT_DAYS = Math.max(1, Number(process.env.UNACTIVATED_ACCOUNT_DAYS ?? 7) || 7);
+
+cron.schedule('15 3 * * *', async () => {
+    try {
+        const [users]: any = await db.query(
+            'DELETE FROM users WHERE isActivated = 0 AND created_at < NOW() - INTERVAL ? DAY',
+            [UNACTIVATED_ACCOUNT_DAYS],
+        );
+        const [tokens]: any = await db.query(
+            'DELETE FROM tokens WHERE (used = TRUE OR expires_at < NOW()) AND created_at < NOW() - INTERVAL 7 DAY',
+        );
+        console.log(`Sprzątanie: ${users?.affectedRows || 0} nieaktywnych kont, ${tokens?.affectedRows || 0} tokenów.`);
+    } catch (err) {
+        console.error('Błąd podczas sprzątania kont i tokenów:', err);
     }
 });
 

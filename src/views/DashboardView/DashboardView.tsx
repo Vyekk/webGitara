@@ -3,18 +3,18 @@ import Modal from 'components/Modal/Modal';
 import { SongsList } from 'components/SongsList/SongsList';
 import Title from 'components/Title/Title';
 import { useEffect, useState } from 'react';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 import styles from 'views/DashboardView/Dashboard.module.scss';
 import { useSongs } from 'context/SongsContext';
 import { useLocation } from 'react-router';
 import { useAuth } from 'context/AuthContext';
 
 const DashboardView = () => {
-    const [bestSongsList, setBestSongsList] = useState<Song[]>([]);
+    const [bestSongsList, setBestSongsList] = useState<SongSummary[]>([]);
     const { getTopRated } = useSongs();
     const location = useLocation();
     const { getLastPlayedSongs } = useAuth();
-    const [lastPlayedSongsList, setLastPlayedSongsList] = useState<Song[]>([]);
+    const [lastPlayedSongsList, setLastPlayedSongsList] = useState<SongSummary[]>([]);
 
     const fetchSongsUserStorge = async () => {
         if (getTopRated) {

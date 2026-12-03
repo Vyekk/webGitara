@@ -10,9 +10,19 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 const PASSWORD_MIN = 8;
 
-const activationMessages: Record<string, { text: string; isError: boolean }> = {
+type StatusMessage = { text: string; isError: boolean };
+
+const activationMessages: Record<string, StatusMessage> = {
     ok: { text: 'Konto zostało aktywowane. Możesz się zalogować.', isError: false },
-    error: { text: 'Link aktywacyjny jest nieprawidłowy, wygasł albo został już użyty.', isError: true },
+    error: {
+        text: 'Link aktywacyjny jest nieprawidłowy, wygasł albo został już użyty. Wpisz nick i wyślij nowy link poniżej.',
+        isError: true,
+    },
+};
+
+const emailMessages: Record<string, StatusMessage> = {
+    ok: { text: 'Adres e-mail został zmieniony.', isError: false },
+    error: { text: 'Link potwierdzający e-mail jest nieprawidłowy, wygasł albo został już użyty.', isError: true },
 };
 
 const types = {
@@ -30,7 +40,9 @@ const AuthForm = () => {
     const [statuteAccepted, setStatuteAccepted] = useState(false);
     const [privacyPolicyAccepted, setPrivacyPolicyAccepted] = useState(false);
     const [searchParams] = useSearchParams();
-    const activationMessage = activationMessages[searchParams.get('activation') || ''];
+    const activationMessage =
+        activationMessages[searchParams.get('activation') || ''] || emailMessages[searchParams.get('email') || ''];
+    const [canResendActivation, setCanResendActivation] = useState(searchParams.get('activation') === 'error');
     const [error, setError] = useState<string | null>(activationMessage?.isError ? activationMessage.text : null);
     const [info, setInfo] = useState<string | null>(
         activationMessage && !activationMessage.isError ? activationMessage.text : null,
@@ -79,7 +91,24 @@ const AuthForm = () => {
             await login(username, password);
             navigate('/play');
         } catch (error: any) {
-            setError(error?.error || error?.message || 'Nieprawidłowe dane logowania');
+            const message = error?.error || error?.message || 'Nieprawidłowe dane logowania';
+            setError(message);
+            setCanResendActivation(message.toLowerCase().includes('nieaktywne'));
+        }
+    };
+
+    const handleResendActivation = async () => {
+        setError(null);
+        setInfo(null);
+        if (!username.trim()) {
+            setError('Wpisz nick albo e-mail w polu logowania, a potem kliknij ponownie.');
+            return;
+        }
+        try {
+            setInfo(await usersService.resendActivation(username));
+            setCanResendActivation(false);
+        } catch (err: any) {
+            setError(err?.message || 'Nie udało się wysłać linku');
         }
     };
 
@@ -174,6 +203,11 @@ const AuthForm = () => {
                         <Button type="submit">{activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}</Button>
                         {info && <div className={styles.info}>{info}</div>}
                         {error && <div className={styles.error}>{error}</div>}
+                        {activeOption === types.login && canResendActivation && (
+                            <Button type="button" transparent onClick={handleResendActivation}>
+                                Wyślij link aktywacyjny ponownie
+                            </Button>
+                        )}
                         {activeOption === types.login && (
                             <div className={styles.resetPasswordLinkWrapper}>
                                 <Link to="/reset-password" className={styles.resetPasswordLink}>

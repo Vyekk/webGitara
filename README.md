@@ -108,6 +108,8 @@ Wzór wszystkich zmiennych jest w `backend/.env.example`. Plik `.env` z danymi p
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_USER`, `MAIL_PASSWORD` | Serwer SMTP do maili |
 | `MAIL_FROM` | Adres nadawcy maili (domyślnie `MAIL_USER`) |
 | `TRASH_RETENTION_DAYS` | Ile dni usunięty utwór leży w koszu, zanim zostanie trwale usunięty (domyślnie 30) |
+| `UNACTIVATED_ACCOUNT_DAYS` | Po ilu dniach usuwać konta, które nie zostały aktywowane (domyślnie 7) |
+| `COOKIE_SAMESITE` | `lax`, gdy frontend i API działają pod jedną domeną; `none`, gdy pod różnymi (domyślnie: produkcja `none`, development `lax`) |
 
 Losowy `JWT_SECRET` wygenerujesz poleceniem:
 
@@ -126,3 +128,28 @@ Uprawnienia sprawdza backend, frontend tylko ukrywa niedostępne przyciski.
 Usunięty utwór trafia do kosza i po `TRASH_RETENTION_DAYS` dniach jest usuwany na stałe.
 
 Hasło musi mieć co najmniej 8 znaków. Adresy e-mail w pliku `m1349_webGitara.sql` są przykładowe (`@example.com`).
+
+# Aktualizacja istniejącej bazy
+
+Zmiany w strukturze bazy są w `backend/migrations/` (pliki uruchamia się po kolei, każdy raz, np. w phpMyAdmin).
+Świeża baza utworzona z `m1349_webGitara.sql` ma je już w sobie.
+
+- `001_konta_sesje_email.sql`: wylogowywanie innych urządzeń po zmianie hasła i zmiana adresu e-mail
+
+# Produkcja w Dockerze
+
+Jeden kontener z backendem, który serwuje też zbudowany frontend, oraz MySQL:
+
+1. Skopiuj `backend/.env.example` do `backend/.env.production` i uzupełnij (m.in. `JWT_SECRET`, `CORS_ORIGIN` i `APP_URL` z publicznym adresem strony, `COOKIE_SAMESITE=lax`, dane SMTP). Dopisz też `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` dla kontenera bazy (te same wartości co `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
+2. Uruchom:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up --build -d
+   ```
+
+Aplikacja działa na porcie 5000; przed nią postaw serwer z HTTPS (np. reverse proxy w panelu hostingu).
+
+# Sprawdzanie zmian (CI)
+
+Przy każdym Pull Requeście GitHub Actions sprawdza typy i buduje frontend, sprawdza typy backendu oraz buduje obraz produkcyjny Dockera (`.github/workflows/ci.yml`).
+

@@ -279,7 +279,8 @@ CREATE TABLE `tokens_types` (
 
 INSERT INTO `tokens_types` (`idTokenType`, `name`) VALUES
 ('a1b2c3d4-e5f6-7890-1234-567890abcdef', 'activation'),
-('f0e9d8c7-b6a5-4321-fedc-ba9876543210', 'password_reset');
+('f0e9d8c7-b6a5-4321-fedc-ba9876543210', 'password_reset'),
+('c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f', 'email_change');
 
 -- --------------------------------------------------------
 
@@ -295,7 +296,9 @@ CREATE TABLE `users` (
   `isActivated` tinyint(1) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `average_published_song_rating` decimal(3,2) NOT NULL,
-  `number_of_ratings_received` int NOT NULL
+  `number_of_ratings_received` int NOT NULL,
+  `token_version` int NOT NULL DEFAULT 0,
+  `pending_email` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
