@@ -130,6 +130,7 @@ const GuitarView = () => {
                 Home: player.restart,
                 m: () => setPrefs({ metronome: !prefs.metronome }),
                 t: () => setPrefs({ showTab: !prefs.showTab }),
+                n: () => setPrefs({ showHighway: !prefs.showHighway }),
                 a: player.setLoopStart,
                 b: player.setLoopEnd,
                 Escape: () => player.setLoop(null),
@@ -254,6 +255,14 @@ const GuitarView = () => {
                 <button
                     type="button"
                     className={styles.toggle}
+                    aria-pressed={prefs.showHighway}
+                    onClick={() => setPrefs({ showHighway: !prefs.showHighway })}
+                >
+                    Nadchodzące nuty
+                </button>
+                <button
+                    type="button"
+                    className={styles.toggle}
                     aria-pressed={prefs.showTab}
                     onClick={() => setPrefs({ showTab: !prefs.showTab })}
                 >
@@ -324,6 +333,17 @@ const GuitarView = () => {
                     fit={isPhoneLandscape}
                     labelMode={prefs.labelMode}
                     flipped={isFretboardReversed}
+                    highway={
+                        prefs.showHighway
+                            ? {
+                                  steps,
+                                  starts: player.timeline.starts,
+                                  currentStep,
+                                  isPlaying: player.isPlaying,
+                                  loopEnd: player.loop ? player.loop.end : null,
+                              }
+                            : undefined
+                    }
                 />
                 {player.countInBeat !== null && (
                     <div className={styles.countIn} aria-live="assertive">
@@ -460,7 +480,7 @@ const GuitarView = () => {
             </section>
             <p className={styles.shortcuts}>
                 Skróty: spacja graj/pauza, strzałki krok i tempo, A/B pętla, Esc wyłącza pętlę, M metronom, T
-                tabulatura.
+                tabulatura, N nadchodzące nuty.
             </p>
         </div>
     );

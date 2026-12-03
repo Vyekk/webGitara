@@ -134,6 +134,20 @@ const Settings = () => {
                         <h2 className={styles.cardTitle}>Odtwarzacz</h2>
                         <label className={styles.switchRow}>
                             <span>
+                                <span className={styles.switchLabel}>Nadchodzące nuty</span>
+                                <span className={styles.switchHint}>
+                                    Nuty spadają nad gryfem w kolumny swoich progów. Gdy dojdą do gryfu, graj.
+                                </span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                className={styles.switch}
+                                checked={prefs.showHighway}
+                                onChange={(e) => updatePrefs({ showHighway: e.target.checked })}
+                            />
+                        </label>
+                        <label className={styles.switchRow}>
+                            <span>
                                 <span className={styles.switchLabel}>Pokazuj tabulaturę</span>
                                 <span className={styles.switchHint}>Pasek z tabulaturą pod gryfem.</span>
                             </span>

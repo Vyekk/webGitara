@@ -1,5 +1,6 @@
 import { CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { TabNote } from 'types';
+import NoteHighway from 'components/NoteHighway/NoteHighway';
 import { NUMBER_OF_FRETS, STRINGS, noteName, playableNotes, stringColor } from 'player/music';
 import styles from './GuitarNeck.module.scss';
 
@@ -14,6 +15,14 @@ interface GuitarNeckProps {
     flipped: boolean;
     // Cały gryf na szerokość ekranu, bez przewijania (telefon obrócony na bok).
     fit?: boolean;
+    // Dane do pasa nadchodzących nut nad gryfem (tylko w poziomie). Brak = bez pasa.
+    highway?: {
+        steps: TabNote[][];
+        starts: number[];
+        currentStep: number;
+        isPlaying: boolean;
+        loopEnd: number | null;
+    };
 }
 
 const SINGLE_MARKS = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -25,13 +34,14 @@ const THICKNESS = [1.4, 1.8, 2.3, 2.8, 3.4, 4];
 // W trybie „cały gryf” zwężamy jeszcze łagodniej, bo wysokie progi na telefonie są i tak wąskie.
 const fretSize = (fret: number, fit = false) => Math.pow(2, (-(fret - 1) / 12) * (fit ? 0.35 : 0.6));
 
-const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = false }: GuitarNeckProps) => {
+const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = false, highway }: GuitarNeckProps) => {
     const scrollerRef = useRef<HTMLDivElement>(null);
     const vertical = orientation === 'vertical';
 
     const currentNotes = playableNotes(current);
     const nextNotes = playableNotes(next);
     const activeStrings = new Set(currentNotes.map((n) => n.guitarString));
+    const nextStrings = new Set(nextNotes.map((n) => n.guitarString));
 
     // Kolejność strun na ekranie. Poziomo domyślnie niskie E na górze (widok gitarzysty na własny gryf),
     // pionowo niskie E po lewej (jak na diagramach akordów).
@@ -42,6 +52,8 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
         .slice(1)
         .map((f) => `${fretSize(f, fit).toFixed(3)}fr`)
         .join(' ');
+
+    const horizontalColumns = fit ? `22px 30px ${tracks}` : `32px 48px ${tracks}`;
 
     const gridStyle: CSSProperties = vertical
         ? {
@@ -102,6 +114,11 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
                     : 'Gryf: pauza'
             }
         >
+            {highway && !vertical && (
+                <div className={styles.highwayWrap}>
+                    <NoteHighway {...highway} columns={horizontalColumns} labelMode={labelMode} />
+                </div>
+            )}
             <div className={styles.neck} style={gridStyle}>
                 {/* Kropki na gryfie jak na prawdziwej gitarze: 3, 5, 7, 9, 15, 17, 19, 21, podwójne na 12 i 24.
                     Są pierwsze w kodzie, więc struny i nuty rysują się nad nimi. */}
@@ -122,8 +139,11 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
                 ))}
                 {stringOrder.map((s, pos) => {
                     const active = activeStrings.has(s.number);
+                    // Struny zawsze w swoich kolorach (żeby było wiadomo, który kolor to która struna):
+                    // przygaszone w spoczynku, jaśniejsze tuż przed zagraniem, pełne z poświatą przy grze.
+                    const tone = active ? 100 : nextStrings.has(s.number) ? 65 : 38;
                     const vars = {
-                        '--string-color': active ? stringColor(s.number) : 'var(--string-idle)',
+                        '--string-color': `color-mix(in srgb, ${stringColor(s.number)} ${tone}%, #5c5854)`,
                         '--thick': `${THICKNESS[s.number - 1]}px`,
                         '--glow': active ? `0 0 10px ${stringColor(s.number)}` : 'none',
                     } as CSSProperties;
@@ -135,7 +155,8 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped, fit = fals
                                 ...(vertical
                                     ? { gridColumn: pos + 2, gridRow: 1 }
                                     : { gridRow: pos + 1, gridColumn: 1 }),
-                                color: active ? stringColor(s.number) : undefined,
+                                color: stringColor(s.number),
+                                opacity: active ? 1 : 0.7,
                             }}
                         >
                             {s.name}

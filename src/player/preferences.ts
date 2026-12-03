@@ -2,10 +2,16 @@ import { useEffect, useState } from 'react';
 import { LabelMode } from 'components/GuitarNeck/GuitarNeck';
 
 // Ustawienia widoku gitary zapamiętywane w przeglądarce.
-export type PlayerPrefs = { showTab: boolean; labelMode: LabelMode; metronome: boolean; countIn: boolean };
+export type PlayerPrefs = {
+    showTab: boolean;
+    showHighway: boolean;
+    labelMode: LabelMode;
+    metronome: boolean;
+    countIn: boolean;
+};
 
 const KEY = 'webgitara:player-prefs';
-const DEFAULTS: PlayerPrefs = { showTab: false, labelMode: 'note', metronome: false, countIn: true };
+const DEFAULTS: PlayerPrefs = { showTab: false, showHighway: true, labelMode: 'note', metronome: false, countIn: true };
 
 const read = (): PlayerPrefs => {
     try {

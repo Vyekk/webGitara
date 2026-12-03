@@ -224,6 +224,7 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
 
     return {
         steps,
+        timeline,
         currentStep,
         isPlaying,
         isReady,

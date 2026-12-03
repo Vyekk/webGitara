@@ -240,3 +240,33 @@
     width: 9px;
     height: 9px;
 }
+
+// Pas nadchodzących nut nad gryfem przewija się razem z gryfem (ta sama szerokość i kolumny).
+.highwayWrap {
+    padding-bottom: 6px;
+}
+
+.horizontal .highwayWrap {
+    min-width: 1040px;
+}
+
+.fit {
+    display: flex;
+    flex-direction: column;
+
+    .highwayWrap {
+        flex: 0 0 42%;
+        min-width: 0;
+        padding-bottom: 4px;
+
+        > div {
+            height: 100%;
+        }
+    }
+
+    .neck {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+    }
+}
