@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 
 const src = path.resolve(__dirname, 'src');
+// Dokąd serwer deweloperski przekazuje zapytania /api (w Dockerze: http://backend:5000).
+const apiProxyTarget = process.env.API_PROXY_TARGET || 'http://localhost:5000';
 
 export default defineConfig({
     plugins: [react()],
@@ -25,7 +27,7 @@ export default defineConfig({
     server: {
         port: 3000,
         host: true,
-        proxy: { '/api': 'http://localhost:5000' },
+        proxy: { '/api': apiProxyTarget },
     },
     preview: { port: 3000 },
     build: { outDir: 'build' },
