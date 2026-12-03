@@ -58,11 +58,18 @@ app.use(express.static(path.join(__dirname, 'public')));
     }
 })();
 
+// Utwory leżą w koszu TRASH_RETENTION_DAYS dni (domyślnie 30), licząc od usunięcia (updated_at).
+const TRASH_RETENTION_DAYS = Math.max(0, Number(process.env.TRASH_RETENTION_DAYS ?? 30) || 0);
+
 cron.schedule('0 */2 * * *', async () => {
     try {
-        console.log('Czyszczenie usuniętych utworów z kosza...');
-        await db.query('DELETE FROM songs WHERE deleted_by_idUser IS NOT NULL');
-        console.log('Usunięte utwory zostały wyczyszczone.');
+        const [result]: any = await db.query(
+            'DELETE FROM songs WHERE deleted_by_idUser IS NOT NULL AND updated_at < NOW() - INTERVAL ? DAY',
+            [TRASH_RETENTION_DAYS],
+        );
+        if (result?.affectedRows) {
+            console.log(`Kosz: trwale usunięto ${result.affectedRows} utw. starszych niż ${TRASH_RETENTION_DAYS} dni.`);
+        }
     } catch (err) {
         console.error('Błąd podczas czyszczenia utworów z kosza:', err);
     }

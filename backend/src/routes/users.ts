@@ -28,12 +28,11 @@ const router = Router();
 
 router.post('/', registerLimiter, asyncHandler(registerUser));
 router.post('/sessions', authLimiter, asyncHandler(loginUser));
-router.delete('/sessions/current', authenticateToken, asyncHandler(logoutUser));
+router.delete('/sessions/current', asyncHandler(logoutUser));
 
 router.post('/password-reset-requests', passwordResetLimiter, asyncHandler(requestPasswordReset));
 router.patch('/password', authenticateToken, asyncHandler(updatePassword));
 router.post('/password-reset', passwordResetLimiter, asyncHandler(resetPassword));
-router.get('/password-reset', passwordResetLimiter, asyncHandler(resetPassword));
 router.patch('/stats', authenticateToken, requireRole('admin'), asyncHandler(updateAllUsersStats));
 
 router.get('/me', authenticateToken, asyncHandler(getCurrentUser));

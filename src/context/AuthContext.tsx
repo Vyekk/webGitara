@@ -63,10 +63,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const logout = async () => {
-        await authService.logout();
-        setUser(null);
-        setFavourites([]);
-        setReportedSongs([]);
+        try {
+            await authService.logout();
+        } catch (error) {
+            console.error('Błąd podczas wylogowania:', error);
+        } finally {
+            // Stan w przeglądarce czyścimy zawsze, nawet gdy serwer nie odpowiedział.
+            setUser(null);
+            setFavourites([]);
+            setReportedSongs([]);
+        }
     };
 
     const refreshUser = async () => {

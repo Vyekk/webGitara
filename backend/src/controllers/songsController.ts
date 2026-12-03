@@ -12,15 +12,33 @@ type DbQueryResult<T> = [T[], any];
 export const downloadTablature = async (req: Request, res: ExpressResponse): Promise<void> => {
     const { id } = req.params;
     try {
-        const [rows]: DbQueryResult<any> = await db.query('SELECT title, tablature FROM songs WHERE idSong = ?', [id]);
-        if (!rows.length) {
+        const [rows]: DbQueryResult<any> = await db.query(
+            'SELECT title, tablature, deleted_by_idUser FROM songs WHERE idSong = ?',
+            [id],
+        );
+        if (!rows.length || (rows[0].deleted_by_idUser && !isPrivileged(req.user))) {
             res.status(404).json({ error: 'Song not found' });
             return;
         }
         const song = rows[0];
         const tablature = JSON.parse(song.tablature);
+        // Nagłówek HTTP nie przyjmuje polskich znaków wprost: wersja ASCII jako zapas i pełna nazwa w filename*.
         const filename = `${song.title || 'tablature'}.json`;
-        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        const asciiFilename =
+            filename
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/ł/g, 'l')
+                .replace(/Ł/g, 'L')
+                .replace(/[^\x20-\x7e]/g, '_')
+                .replace(/["\\]/g, '_') || 'tablature.json';
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(filename).replace(
+                /['()*]/g,
+                (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
+            )}`,
+        );
         res.setHeader('Content-Type', 'application/json');
         res.status(200).send(JSON.stringify(tablature, null, 2));
     } catch (err) {
@@ -265,7 +283,11 @@ export const deleteSong = async (req: Request, res: Response): Promise<void> => 
             return;
         }
 
-        await db.query('UPDATE songs SET deleted_by_idUser = ? WHERE idSong = ?', [req.user.idUser, id]);
+        // updated_at = moment usunięcia; od niego liczy się czas przechowywania w koszu.
+        await db.query('UPDATE songs SET deleted_by_idUser = ?, updated_at = CURRENT_TIMESTAMP WHERE idSong = ?', [
+            req.user.idUser,
+            id,
+        ]);
         await recalculateUserStats(rows[0].idUser);
 
         res.json({ message: 'Song marked as deleted successfully' });
@@ -374,6 +396,7 @@ export const getTopRatedSongs = async (req: Request, res: Response): Promise<voi
                 AVG(r.rating) AS average_rating
             FROM songs s
             LEFT JOIN ratings r ON s.idSong = r.idSong
+            WHERE s.deleted_by_idUser IS NULL
             GROUP BY s.idSong
         `);
 
@@ -485,7 +508,9 @@ export const getLastPlayedSongs = async (req: Request, res: Response) => {
             return;
         }
 
-        const [songs] = await db.query(`SELECT * FROM songs WHERE idSong IN (?)`, [songIds]);
+        const [songs] = await db.query(`SELECT * FROM songs WHERE idSong IN (?) AND deleted_by_idUser IS NULL`, [
+            songIds,
+        ]);
         const [allUsers]: DbQueryResult<any> = await db.query('SELECT idUser, username FROM users');
         const [allRatings]: DbQueryResult<any> = await db.query('SELECT idSong, idUser, rating FROM ratings');
 

@@ -6,6 +6,7 @@ import { RowDataPacket } from 'mysql2';
 import jwt from 'jsonwebtoken';
 import { sendActivationMail, sendPasswordResetMail } from '../utils/mailer';
 import { getAppUrl } from '../utils/appUrl';
+import { AUTH_COOKIE_MAX_AGE, getAuthCookieOptions } from '../utils/authCookie';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { hasRole } from '../middleware/authorize';
 import { recalculateUserStats } from '../utils/userStats';
@@ -201,13 +202,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
             { expiresIn: '24h' },
         );
 
-        const isProd = (process.env.NODE_ENV || 'development') === 'production';
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: isProd,
-            sameSite: isProd ? 'none' : 'lax',
-            maxAge: 24 * 60 * 60 * 1000,
-        });
+        res.cookie('token', token, { ...getAuthCookieOptions(), maxAge: AUTH_COOKIE_MAX_AGE });
 
         const { password_hash: _passwordHash, ...publicUser } = user;
         res.json({ message: 'Login successful', user: { ...publicUser, roles } });
@@ -217,11 +212,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const logoutUser = async (req: Request, res: Response): Promise<void> => {
-    res.clearCookie('token', {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-    });
+    res.clearCookie('token', getAuthCookieOptions());
     res.json({ message: 'Logout successful' });
 };
 

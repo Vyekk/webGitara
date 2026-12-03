@@ -40,7 +40,7 @@ router.delete('/:id', authenticateToken, asyncHandler(deleteSong));
 router.get('/:id/history', asyncHandler(getSongHistoryVersions));
 router.get('/:id/history/:version', asyncHandler(getSongHistoryVersion));
 
-router.get('/:id/tablature', asyncHandler(downloadTablature));
+router.get('/:id/tablature', optionalAuth, asyncHandler(downloadTablature));
 
 router.post('/:songId/comments', authenticateToken, commentLimiter, asyncHandler(addCommentToSong));
 router.delete('/:songId/comments/:commentId', authenticateToken, asyncHandler(deleteCommentFromSong));
