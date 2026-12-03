@@ -57,3 +57,18 @@ export async function sendPasswordResetMail(to: string, url: string) {
         ),
     });
 }
+
+export async function sendEmailChangeMail(to: string, url: string) {
+    await getTransporter().sendMail({
+        from: MAIL_FROM(),
+        to,
+        subject: 'Potwierdź nowy adres e-mail w WebGitara',
+        html: layout(
+            'Zmiana adresu e-mail',
+            'Kliknij poniższy przycisk, aby potwierdzić ten adres jako nowy e-mail Twojego konta:',
+            url,
+            'Potwierdź adres',
+            'Jeśli nie zmieniałeś adresu e-mail w WebGitara, zignoruj tę wiadomość.',
+        ),
+    });
+}

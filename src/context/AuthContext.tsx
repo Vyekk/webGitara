@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import axios from 'axios';
 import { Song, User } from '../types';
 import { SongsService } from 'services/SongsService';
 import { UsersService } from 'services/UsersService';
@@ -9,6 +10,7 @@ type AuthContextType = {
     token: string | null;
     login: (username: string, password: string) => Promise<void>;
     logout: () => void;
+    clearSession: () => void;
     isLoggedIn: boolean;
     isAuthLoaded: boolean;
     toggleFavourite: (songId: string) => Promise<void>;
@@ -49,6 +51,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         fetchCurrentUser();
     }, []);
 
+    const clearSession = useCallback(() => {
+        setUser(null);
+        setFavourites([]);
+        setReportedSongs([]);
+    }, []);
+
+    // Gdy serwer odpowie 401 (sesja wygasła albo została unieważniona, np. po zmianie hasła na innym urządzeniu),
+    // czyścimy stan i PrivateRoute przenosi na ekran logowania.
+    useEffect(() => {
+        const interceptor = axios.interceptors.response.use(undefined, (error) => {
+            const url: string = error?.config?.url || '';
+            const isAuthEndpoint = url.includes('/api/users/sessions') || url.endsWith('/api/users/me');
+            if (axios.isAxiosError(error) && error.response?.status === 401 && !isAuthEndpoint) {
+                clearSession();
+            }
+            return Promise.reject(error);
+        });
+        return () => axios.interceptors.response.eject(interceptor);
+    }, [clearSession]);
+
     const login = async (username: string, password: string) => {
         const authData = await authService.login({ username, password });
         if (!authData.user.isActivated) {
@@ -69,9 +91,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             console.error('Błąd podczas wylogowania:', error);
         } finally {
             // Stan w przeglądarce czyścimy zawsze, nawet gdy serwer nie odpowiedział.
-            setUser(null);
-            setFavourites([]);
-            setReportedSongs([]);
+            clearSession();
         }
     };
 
@@ -129,6 +149,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 isAuthLoaded,
                 login,
                 logout,
+                clearSession,
                 toggleFavourite,
                 isFavourite,
                 refreshUser,

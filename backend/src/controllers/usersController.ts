@@ -3,10 +3,11 @@ import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
 import { RowDataPacket } from 'mysql2';
-import jwt from 'jsonwebtoken';
-import { sendActivationMail, sendPasswordResetMail } from '../utils/mailer';
+import { sendActivationMail, sendEmailChangeMail, sendPasswordResetMail } from '../utils/mailer';
 import { getAppUrl } from '../utils/appUrl';
-import { AUTH_COOKIE_MAX_AGE, getAuthCookieOptions } from '../utils/authCookie';
+import { getAuthCookieOptions } from '../utils/authCookie';
+import { issueSession } from '../utils/session';
+import { deleteUserAccount, isLastAdmin } from '../utils/accounts';
 import { validateEmail, validatePassword, validateUsername } from '../utils/validation';
 import { hasRole } from '../middleware/authorize';
 import { recalculateUserStats } from '../utils/userStats';
@@ -168,7 +169,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
 
     try {
         const [rows] = await db.query(
-            'SELECT idUser, username, email, isActivated, created_at, average_published_song_rating, number_of_ratings_received, password_hash FROM users WHERE username = ? OR email = ?',
+            'SELECT idUser, username, email, isActivated, created_at, average_published_song_rating, number_of_ratings_received, password_hash, token_version FROM users WHERE username = ? OR email = ?',
             [username, username],
         );
         const user = (rows as RowDataPacket[])[0];
@@ -193,18 +194,9 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
 
         const roles = await getUserRoles(user.idUser);
 
-        const token = jwt.sign(
-            {
-                idUser: user.idUser,
-                username: user.username,
-            },
-            process.env.JWT_SECRET!,
-            { expiresIn: '24h' },
-        );
+        issueSession(res, user as { idUser: string; username: string; token_version: number });
 
-        res.cookie('token', token, { ...getAuthCookieOptions(), maxAge: AUTH_COOKIE_MAX_AGE });
-
-        const { password_hash: _passwordHash, ...publicUser } = user;
+        const { password_hash: _passwordHash, token_version: _tokenVersion, ...publicUser } = user;
         res.json({ message: 'Login successful', user: { ...publicUser, roles } });
     } catch (error) {
         res.status(500).json({ error: 'Internal server error' });
@@ -251,7 +243,13 @@ export const updatePassword = async (req: Request, res: Response) => {
 
     const hashed = await bcrypt.hash(newPassword, 10);
 
-    await db.query('UPDATE users SET password_hash = ? WHERE idUser = ?', [hashed, userId]);
+    // Podbicie token_version wylogowuje wszystkie inne urządzenia; bieżące dostaje nową sesję.
+    await db.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE idUser = ?', [
+        hashed,
+        userId,
+    ]);
+    const [updatedRows] = await db.query('SELECT idUser, username, token_version FROM users WHERE idUser = ?', [userId]);
+    issueSession(res, (updatedRows as RowDataPacket[])[0] as { idUser: string; username: string; token_version: number });
 
     res.json({ message: 'Password updated successfully' });
 };
@@ -403,17 +401,12 @@ export const deleteUser = async (req: Request, res: Response) => {
         res.status(400).json({ error: 'Nie możesz usunąć własnego konta administratora' });
         return;
     }
-    try {
-        const [result]: any = await db.query('DELETE FROM users WHERE idUser = ?', [id]);
-        if (result.affectedRows === 0) {
-            res.status(404).json({ error: 'User not found' });
-            return;
-        }
-        res.json({ message: 'User deleted successfully' });
-    } catch (err) {
-        console.error('Błąd podczas usuwania użytkownika:', err);
-        res.status(500).json({ error: 'Błąd serwera' });
+    const deleted = await deleteUserAccount(id);
+    if (!deleted) {
+        res.status(404).json({ error: 'User not found' });
+        return;
     }
+    res.json({ message: 'User deleted successfully' });
 };
 
 export const updateUserRole = async (req: Request, res: Response) => {
@@ -558,7 +551,10 @@ export const resetPassword = async (req: Request, res: Response) => {
     if (new Date(tokenRow.expires_at) < new Date()) return res.status(400).json({ error: 'Token wygasł' });
 
     const hashed = await bcrypt.hash(newPassword, 10);
-    await db.query('UPDATE users SET password_hash = ? WHERE idUser = ?', [hashed, tokenRow.idUser]);
+    await db.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE idUser = ?', [
+        hashed,
+        tokenRow.idUser,
+    ]);
     // Po resecie unieważniamy wszystkie tokeny resetu tego użytkownika, nie tylko użyty.
     await db.query('UPDATE tokens SET used = TRUE WHERE idUser = ? AND idTokenType = ?', [
         tokenRow.idUser,
@@ -568,3 +564,149 @@ export const resetPassword = async (req: Request, res: Response) => {
     return res.json({ message: 'Hasło zostało zresetowane pomyślnie' });
 };
 
+
+// Ponowne wysłanie linku aktywacyjnego. Odpowiedź jest zawsze taka sama, żeby nie zdradzać, czy konto istnieje.
+export const resendActivation = async (req: Request, res: Response) => {
+    const genericMessage = { message: 'Jeśli konto istnieje i nie jest aktywne, wysłaliśmy nowy link aktywacyjny.' };
+    const login = typeof req.body?.login === 'string' ? req.body.login.trim() : '';
+    if (!login) {
+        return res.status(400).json({ error: 'Podaj nick albo e-mail' });
+    }
+
+    const [rows] = await db.query(
+        'SELECT idUser, email, isActivated FROM users WHERE username = ? OR email = ? LIMIT 1',
+        [login, login.toLowerCase()],
+    );
+    const user = (rows as RowDataPacket[])[0];
+    if (!user || user.isActivated) {
+        return res.json(genericMessage);
+    }
+
+    const idTokenType = await getTokenTypeIdByName('activation');
+    const activationToken = uuidv4();
+    // Stare linki aktywacyjne przestają działać, ważny jest tylko najnowszy.
+    await db.query('UPDATE tokens SET used = TRUE WHERE idUser = ? AND idTokenType = ?', [user.idUser, idTokenType]);
+    await db.query('INSERT INTO tokens (idToken, idUser, idTokenType, token, expires_at) VALUES (?, ?, ?, ?, ?)', [
+        uuidv4(),
+        user.idUser,
+        idTokenType,
+        activationToken,
+        new Date(Date.now() + 24 * 60 * 60 * 1000),
+    ]);
+
+    try {
+        await sendActivationMail(user.email, `${getAppUrl()}/activate?token=${activationToken}`);
+    } catch (err) {
+        console.error('Błąd wysyłki maila aktywacyjnego:', err);
+        return res.status(502).json({ error: 'Nie udało się wysłać maila. Spróbuj ponownie później.' });
+    }
+    return res.json(genericMessage);
+};
+
+// Usunięcie własnego konta (prawo do usunięcia danych z RODO). Wymaga podania hasła.
+export const deleteOwnAccount = async (req: Request, res: Response) => {
+    if (!req.user) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const { password } = req.body ?? {};
+    if (typeof password !== 'string' || !password) {
+        return res.status(400).json({ error: 'Podaj hasło, aby potwierdzić usunięcie konta' });
+    }
+
+    const [rows] = await db.query('SELECT password_hash FROM users WHERE idUser = ?', [req.user.idUser]);
+    const user = (rows as RowDataPacket[])[0];
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        return res.status(400).json({ error: 'Nieprawidłowe hasło' });
+    }
+    if (await isLastAdmin(req.user.idUser)) {
+        return res.status(400).json({ error: 'Jesteś jedynym administratorem. Najpierw nadaj rolę admina innej osobie.' });
+    }
+
+    await deleteUserAccount(req.user.idUser);
+    res.clearCookie('token', getAuthCookieOptions());
+    return res.json({ message: 'Konto zostało usunięte' });
+};
+
+// Zmiana e-maila: nowy adres trzeba potwierdzić linkiem wysłanym na ten adres.
+export const requestEmailChange = async (req: Request, res: Response) => {
+    if (!req.user) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const { newEmail, password } = req.body ?? {};
+    const emailError = validateEmail(newEmail);
+    if (emailError) {
+        return res.status(400).json({ error: emailError });
+    }
+    if (typeof password !== 'string' || !password) {
+        return res.status(400).json({ error: 'Podaj hasło' });
+    }
+    const email = String(newEmail).trim().toLowerCase();
+
+    const [rows] = await db.query('SELECT email, password_hash FROM users WHERE idUser = ?', [req.user.idUser]);
+    const user = (rows as RowDataPacket[])[0];
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        return res.status(400).json({ error: 'Nieprawidłowe hasło' });
+    }
+    if (user.email === email) {
+        return res.status(400).json({ error: 'To jest Twój obecny adres e-mail' });
+    }
+    const [taken] = await db.query('SELECT idUser FROM users WHERE email = ? LIMIT 1', [email]);
+    if ((taken as RowDataPacket[]).length) {
+        return res.status(400).json({ error: 'Konto z tym adresem email już istnieje' });
+    }
+
+    const idTokenType = await getTokenTypeIdByName('email_change');
+    if (!idTokenType) {
+        console.error('Brak typu tokenu email_change w bazie: uruchom backend/migrations/001_konta_sesje_email.sql');
+        return res.status(500).json({ error: 'Zmiana e-maila jest chwilowo niedostępna' });
+    }
+    const emailToken = uuidv4();
+    await db.query('UPDATE tokens SET used = TRUE WHERE idUser = ? AND idTokenType = ?', [req.user.idUser, idTokenType]);
+    await db.query('UPDATE users SET pending_email = ? WHERE idUser = ?', [email, req.user.idUser]);
+    await db.query('INSERT INTO tokens (idToken, idUser, idTokenType, token, expires_at) VALUES (?, ?, ?, ?, ?)', [
+        uuidv4(),
+        req.user.idUser,
+        idTokenType,
+        emailToken,
+        new Date(Date.now() + 24 * 60 * 60 * 1000),
+    ]);
+
+    try {
+        await sendEmailChangeMail(email, `${getAppUrl()}/confirm-email?token=${emailToken}`);
+    } catch (err) {
+        console.error('Błąd wysyłki maila ze zmianą adresu:', err);
+        return res.status(502).json({ error: 'Nie udało się wysłać maila. Spróbuj ponownie później.' });
+    }
+    return res.json({ message: `Wysłaliśmy link potwierdzający na adres ${email}. Adres zmieni się po kliknięciu w link.` });
+};
+
+export const confirmEmailChange = async (req: Request, res: Response) => {
+    const token = req.body?.token;
+    if (!token || typeof token !== 'string') return res.status(400).json({ error: 'Brak tokena' });
+
+    const idTokenType = await getTokenTypeIdByName('email_change');
+    const [rows] = await db.query(
+        `SELECT t.idToken, t.idUser, t.used, t.expires_at, u.pending_email
+         FROM tokens t JOIN users u ON u.idUser = t.idUser
+         WHERE t.token = ? AND t.idTokenType = ?`,
+        [token, idTokenType],
+    );
+    const tokenRow = (rows as RowDataPacket[])[0];
+    if (!tokenRow || tokenRow.used || !tokenRow.pending_email) {
+        return res.status(400).json({ error: 'Nieprawidłowy albo już użyty link' });
+    }
+    if (new Date(tokenRow.expires_at) < new Date()) return res.status(400).json({ error: 'Link wygasł' });
+
+    try {
+        await db.query('UPDATE users SET email = pending_email, pending_email = NULL WHERE idUser = ?', [
+            tokenRow.idUser,
+        ]);
+    } catch (err: any) {
+        if (err.code === 'ER_DUP_ENTRY') {
+            return res.status(400).json({ error: 'Ten adres e-mail jest już zajęty' });
+        }
+        throw err;
+    }
+    await db.query('UPDATE tokens SET used = TRUE WHERE idToken = ?', [tokenRow.idToken]);
+    return res.json({ message: 'Adres e-mail został zmieniony' });
+};

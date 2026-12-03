@@ -8,6 +8,7 @@ import { AuthProvider } from 'context/AuthContext';
 import ActivateAccount from 'components/ActivateAccount/ActivateAccount';
 import TermsAndPrivacyView from 'views/TermsAndPrivacyView/TermsAndPrivacyView';
 import PasswordResetView from 'views/PasswordResetView/PasswordResetView';
+import ConfirmEmail from 'components/ConfirmEmail/ConfirmEmail';
 
 const App = () => {
     return (
@@ -17,7 +18,8 @@ const App = () => {
                     <Route path="/" element={<WebsiteView />}></Route>
                     <Route path="/termsandprivacyview" element={<TermsAndPrivacyView />}></Route>
                     <Route path="/login" element={<LoginView />}></Route>
-                    <Route path="activate" element={<ActivateAccount />} />
+                    <Route path="/activate" element={<ActivateAccount />} />
+                    <Route path="/confirm-email" element={<ConfirmEmail />} />
                     <Route path="/reset-password" element={<PasswordResetView />} />
                     <Route element={<PrivateRoute />}>
                         <Route

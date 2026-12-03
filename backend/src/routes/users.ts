@@ -22,6 +22,10 @@ import {
     getUserReportedSongs,
     logoutUser,
     getCurrentUser,
+    resendActivation,
+    deleteOwnAccount,
+    requestEmailChange,
+    confirmEmailChange,
 } from '../controllers/usersController';
 
 const router = Router();
@@ -36,9 +40,13 @@ router.post('/password-reset', passwordResetLimiter, asyncHandler(resetPassword)
 router.patch('/stats', authenticateToken, requireRole('admin'), asyncHandler(updateAllUsersStats));
 
 router.get('/me', authenticateToken, asyncHandler(getCurrentUser));
+router.delete('/me', authenticateToken, authLimiter, asyncHandler(deleteOwnAccount));
+router.patch('/me/email', authenticateToken, authLimiter, asyncHandler(requestEmailChange));
+router.post('/email-confirmation', passwordResetLimiter, asyncHandler(confirmEmailChange));
 
 router.get('/', authenticateToken, requireRole('admin'), asyncHandler(getAllUsers));
 
+router.post('/activation-requests', passwordResetLimiter, asyncHandler(resendActivation));
 router.post('/activation', asyncHandler(activateUser));
 router.get('/activation', asyncHandler(activateUser));
 
