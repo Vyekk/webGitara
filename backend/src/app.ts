@@ -5,6 +5,7 @@ import path from 'path';
 import { db } from './db';
 import cron from 'node-cron';
 import cookieParser from 'cookie-parser';
+import { securityHeaders } from './middleware/securityHeaders';
 
 declare const PhusionPassenger: undefined | { configure: (opts: { autoInstall: boolean }) => void };
 
@@ -18,6 +19,7 @@ import songsRoutes from './routes/songs';
 
 const app = express();
 app.disable('x-powered-by');
+app.use(securityHeaders);
 
 const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000,http://127.0.0.1:3000')
     .split(',')

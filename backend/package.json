@@ -5,7 +5,8 @@
   "main": "app.js",
   "scripts": {
     "build": "tsc",
-    "start": "nodemon --watch src --ext ts --exec ts-node src/app.ts"
+    "start": "nodemon --watch src --ext ts --exec ts-node src/app.ts",
+    "start:prod": "node dist/app.js"
   },
   "author": "Konrad Koluch",
   "license": "ISC",

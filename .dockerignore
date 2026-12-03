@@ -1,0 +1,8 @@
+**/node_modules
+build
+backend/dist
+.git
+.github
+**/.env
+**/.env.production
+**/.env.local
