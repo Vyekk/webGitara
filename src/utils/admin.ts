@@ -30,10 +30,10 @@ const useAdminUsers = () => {
         fetchUsers();
     }, [currentUser]);
 
-    const changeUserRole = async (targetUserId: string, newRole: AccountRole) => {
+    const changeUserRole = async (targetUserId: string, newRole: AccountRole): Promise<boolean> => {
         if (!Array.isArray(currentUser.roles) || !currentUser.roles.includes('admin')) {
             setError('Brak uprawnień do zmiany roli.');
-            return;
+            return false;
         }
 
         try {
@@ -48,22 +48,26 @@ const useAdminUsers = () => {
                         : user,
                 ),
             );
+            return true;
         } catch (err) {
             setError('Nie udało się zmienić roli');
+            return false;
         }
     };
 
-    const deleteUser = async (targetUserId: string) => {
+    const deleteUser = async (targetUserId: string): Promise<boolean> => {
         if (!Array.isArray(currentUser.roles) || !currentUser.roles.includes('admin')) {
             setError('Brak uprawnień do usuwania kont.');
-            return;
+            return false;
         }
 
         try {
             await usersService.deleteUser(targetUserId);
             setUsers((prev) => prev.filter((u) => u.idUser !== targetUserId));
+            return true;
         } catch (err) {
             setError('Nie udało się usunąć użytkownika');
+            return false;
         }
     };
 

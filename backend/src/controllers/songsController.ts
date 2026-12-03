@@ -636,6 +636,12 @@ export const getSongHistoryVersions = async (req: Request, res: Response): Promi
     }
 };
 
+// Moderator uznaje zgłoszenia utworu za rozpatrzone (utwór zostaje, zgłoszenia znikają).
+export const dismissSongReports = async (req: Request, res: Response): Promise<void> => {
+    const [result]: any = await db.query('DELETE FROM reported_songs WHERE idSong = ?', [req.params.id]);
+    res.json({ message: 'Zgłoszenia zostały odrzucone', removed: result?.affectedRows || 0 });
+};
+
 export const getAllReportedSongs = async (req: Request, res: Response): Promise<void> => {
     try {
         const [rows]: DbQueryResult<any> = await db.query('SELECT * FROM reported_songs');

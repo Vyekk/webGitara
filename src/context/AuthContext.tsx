@@ -115,16 +115,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             await usersService.updateUserFavourites(user.idUser, updatedFavourites);
         } catch (error) {
             setFavourites(prevFavourites);
+            throw error;
         }
     };
 
     const toggleReported = async (songId: string) => {
         if (!user) return;
+        const prevReportedSongs = [...reportedSongs];
         const updatedReportedSongs = reportedSongs.includes(songId)
             ? reportedSongs.filter((id) => id !== songId)
             : [...reportedSongs, songId];
         setReportedSongs(updatedReportedSongs);
-        await usersService.updateUserReportedSongs(user.idUser, updatedReportedSongs);
+        try {
+            await usersService.updateUserReportedSongs(user.idUser, updatedReportedSongs);
+        } catch (error) {
+            setReportedSongs(prevReportedSongs);
+            throw error;
+        }
     };
 
     const isFavourite = (songId: string) => favourites.includes(songId);

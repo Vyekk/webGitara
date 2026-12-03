@@ -19,6 +19,7 @@ import {
     getSongHistoryVersion,
     downloadTablature,
     getAllReportedSongs,
+    dismissSongReports,
 } from '../controllers/songsController';
 
 const router = express.Router();
@@ -44,6 +45,8 @@ router.get('/:id/tablature', optionalAuth, asyncHandler(downloadTablature));
 
 router.post('/:songId/comments', authenticateToken, commentLimiter, asyncHandler(addCommentToSong));
 router.delete('/:songId/comments/:commentId', authenticateToken, asyncHandler(deleteCommentFromSong));
+
+router.delete('/:id/reports', authenticateToken, requireRole('admin', 'moderator'), asyncHandler(dismissSongReports));
 
 router.post('/:id/ratings', authenticateToken, asyncHandler(rateSong));
 

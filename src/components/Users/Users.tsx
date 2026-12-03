@@ -50,27 +50,25 @@ const Users = () => {
         setAccountType(event.target.value as AccountRole);
     };
 
-    const handleSaveChanges = (event: React.FormEvent) => {
+    const handleSaveChanges = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!selectedUser) return;
 
-        changeUserRole(selectedUser.idUser, accountType);
-
-        const updatedUser = users.find((u) => u.idUser === selectedUser.idUser);
-        if (updatedUser) {
-            setSelectedUser(updatedUser);
+        // Komunikat dopiero po odpowiedzi serwera, wcześniej sukces pokazywał się także przy błędzie.
+        const ok = await changeUserRole(selectedUser.idUser, accountType);
+        if (ok) {
+            setSelectedUser({ ...selectedUser, roles: [accountType] });
         }
-
-        setMessage('Zmieniono typ konta!');
+        setMessage(ok ? 'Zmieniono typ konta!' : 'Nie udało się zmienić typu konta.');
     };
 
-    const handleDeleteUser = () => {
+    const handleDeleteUser = async () => {
         if (!selectedUser) return;
 
         if (window.confirm(`Czy na pewno chcesz usunąć konto użytkownika ${selectedUser.username}?`)) {
-            deleteUser(selectedUser.idUser);
-            setMessage('Konto zostało usunięte!');
-            setSelectedUser(null);
+            const ok = await deleteUser(selectedUser.idUser);
+            setMessage(ok ? 'Konto zostało usunięte!' : 'Nie udało się usunąć konta.');
+            if (ok) setSelectedUser(null);
         }
     };
 

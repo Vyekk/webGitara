@@ -163,6 +163,10 @@ export class SongsService {
         }
     }
 
+    async dismissSongReports(idSong: string): Promise<void> {
+        await axios.delete(`${API_URL}/api/songs/${idSong}/reports`, { withCredentials: true });
+    }
+
     async getAllReportedSongs(): Promise<Array<{ idSong: string }>> {
         try {
             const response = await axios.get(`${API_URL}/api/songs/reported`, {

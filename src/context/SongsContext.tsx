@@ -29,6 +29,9 @@ type SongsContextType = {
     getSongHistoryVersions: (idSong: string) => Promise<SongHistoryVersion[]>;
     getSongHistoryVersion: (idSong: string, version: string) => Promise<any>;
     getAllReportedSongs: () => Promise<ReportedSong[]>;
+    reportedSongIds: string[];
+    dismissReports: (idSong: string) => Promise<void>;
+    canModerate: boolean;
 };
 
 const SongsContext = createContext<SongsContextType | undefined>(undefined);
@@ -36,16 +39,18 @@ const SongsContext = createContext<SongsContextType | undefined>(undefined);
 export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
     const [songs, setSongs] = useState<Song[]>([]);
     const [deletedSongs, setDeletedSongs] = useState<Song[]>([]);
+    const [reportedSongIds, setReportedSongIds] = useState<string[]>([]);
     const user = useRequiredUser();
     const songsService = new SongsService();
+    const canModerate = Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
 
     const refreshSongs = async () => {
         const allSongs = await songsService.loadSongs();
-        const canSeeDeleted =
-            Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
-        const deletedSongs = canSeeDeleted ? await songsService.loadDeletedSongs() : [];
+        const deletedSongs = canModerate ? await songsService.loadDeletedSongs() : [];
+        const reported = canModerate ? await songsService.getAllReportedSongs() : [];
         setSongs(Array.isArray(allSongs) ? allSongs : []);
         setDeletedSongs(Array.isArray(deletedSongs) ? deletedSongs : []);
+        setReportedSongIds(Array.from(new Set(reported.map((r) => r.idSong))));
     };
 
     const getAllReportedSongs = async () => {
@@ -96,6 +101,12 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     const getDeletedSongs = () => deletedSongs;
+
+    const dismissReports = async (idSong: string) => {
+        if (!canModerate) throw new Error('Nie masz uprawnień do rozpatrywania zgłoszeń.');
+        await songsService.dismissSongReports(idSong);
+        await refreshSongs();
+    };
 
     const addSong = async (newSong: SongBackendDto) => {
         if (!user) throw new Error('Użytkownik niezalogowany.');
@@ -185,6 +196,9 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
                 getSongHistoryVersions,
                 getSongHistoryVersion,
                 getAllReportedSongs,
+                reportedSongIds,
+                dismissReports,
+                canModerate,
             }}
         >
             {children}
