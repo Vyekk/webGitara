@@ -42,8 +42,11 @@ export const convertFormDataToTablature = (formData: FormDataMap, formDataDurati
     }
 
     const tablature: Tablature = [];
-    for (let line = 0; line < 6; line++) {
-        const columnsMap = linesMap.get(line) || new Map();
+    // Wszystkie linie po kolei. Wcześniej pętla szła po liniach 0-5, więc przy zapisie
+    // ginęło wszystko od 6. linii edytora (linie są numerowane od 1).
+    const lineNumbers = Array.from(linesMap.keys()).sort((a, b) => a - b);
+    for (const line of lineNumbers) {
+        const columnsMap = linesMap.get(line) || new Map<number, TabNote[]>();
         const maxColumn = columnsMap.size > 0 ? Math.max(...Array.from(columnsMap.keys())) : 0;
         for (let i = 1; i <= maxColumn; i++) {
             const step = columnsMap.get(i);
