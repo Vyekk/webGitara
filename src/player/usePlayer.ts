@@ -141,11 +141,15 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
         }
         if (metronome && volumeRef.current) {
             const volume = volumeRef.current;
-            metronomeId.current = transport.scheduleRepeat((time) => {
-                const ticks = transport.getTicksAtTime(time);
-                const beat = Math.round(ticks / PPQ) % BEATS_PER_BAR;
-                playClick(time, beat === 0, volume);
-            }, '4n', 0);
+            metronomeId.current = transport.scheduleRepeat(
+                (time) => {
+                    const ticks = transport.getTicksAtTime(time);
+                    const beat = Math.round(ticks / PPQ) % BEATS_PER_BAR;
+                    playClick(time, beat === 0, volume);
+                },
+                '4n',
+                0,
+            );
         }
     }, [metronome, steps]);
 

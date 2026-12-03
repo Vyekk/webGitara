@@ -47,7 +47,9 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop }: TabStripProps)
                             key={i}
                             type="button"
                             data-step={i}
-                            className={`${styles.column} ${i === current ? styles.current : ''} ${inLoop ? styles.inLoop : ''}`}
+                            className={`${styles.column} ${i === current ? styles.current : ''} ${
+                                inLoop ? styles.inLoop : ''
+                            }`}
                             aria-label={`Krok ${i + 1}`}
                             aria-current={i === current ? 'step' : undefined}
                             onClick={(e) => {
@@ -61,7 +63,11 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop }: TabStripProps)
                             {STRINGS.map((s) => {
                                 const n = notes.find((x) => x.guitarString === s.number);
                                 return (
-                                    <span key={s.number} className={styles.slot} style={n ? { color: stringColor(s.number) } : undefined}>
+                                    <span
+                                        key={s.number}
+                                        className={styles.slot}
+                                        style={n ? { color: stringColor(s.number) } : undefined}
+                                    >
                                         {n ? n.guitarFret : ''}
                                     </span>
                                 );

@@ -35,7 +35,10 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
     const stringOrder = useMemo(() => (flipped ? STRINGS : [...STRINGS].reverse()), [flipped]);
 
     const frets = Array.from({ length: NUMBER_OF_FRETS + 1 }, (_, f) => f);
-    const tracks = frets.slice(1).map((f) => `${fretSize(f).toFixed(3)}fr`).join(' ');
+    const tracks = frets
+        .slice(1)
+        .map((f) => `${fretSize(f).toFixed(3)}fr`)
+        .join(' ');
 
     const gridStyle: CSSProperties = vertical
         ? {
@@ -68,9 +71,7 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
     }, [focusFret, vertical]);
 
     const place = (stringPos: number, fret: number): CSSProperties =>
-        vertical
-            ? { gridColumn: stringPos + 2, gridRow: fret + 2 }
-            : { gridRow: stringPos + 1, gridColumn: fret + 2 };
+        vertical ? { gridColumn: stringPos + 2, gridRow: fret + 2 } : { gridRow: stringPos + 1, gridColumn: fret + 2 };
 
     const label = (stringNumber: number, fret: number) =>
         labelMode === 'note' ? noteName(stringNumber, fret) : labelMode === 'fret' ? String(fret) : '';
@@ -83,7 +84,12 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
             aria-label={
                 currentNotes.length
                     ? `Gryf: zagraj ${currentNotes
-                          .map((n) => `${noteName(n.guitarString, n.guitarFret)} na strunie ${n.guitarString}, próg ${n.guitarFret}`)
+                          .map(
+                              (n) =>
+                                  `${noteName(n.guitarString, n.guitarFret)} na strunie ${n.guitarString}, próg ${
+                                      n.guitarFret
+                                  }`,
+                          )
                           .join('; ')}`
                     : 'Gryf: pauza'
             }
@@ -101,7 +107,9 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
                             key={`name-${s.number}`}
                             className={styles.stringName}
                             style={{
-                                ...(vertical ? { gridColumn: pos + 2, gridRow: 1 } : { gridRow: pos + 1, gridColumn: 1 }),
+                                ...(vertical
+                                    ? { gridColumn: pos + 2, gridRow: 1 }
+                                    : { gridRow: pos + 1, gridColumn: 1 }),
                                 color: active ? stringColor(s.number) : undefined,
                             }}
                         >
@@ -119,13 +127,21 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
                                     {cur && (
                                         <span
                                             className={styles.current}
-                                            style={{ background: stringColor(s.number), boxShadow: `0 0 0 6px color-mix(in srgb, ${stringColor(s.number)} 20%, transparent), 0 0 26px ${stringColor(s.number)}` }}
+                                            style={{
+                                                background: stringColor(s.number),
+                                                boxShadow: `0 0 0 6px color-mix(in srgb, ${stringColor(
+                                                    s.number,
+                                                )} 20%, transparent), 0 0 26px ${stringColor(s.number)}`,
+                                            }}
                                         >
                                             {label(s.number, f)}
                                         </span>
                                     )}
                                     {!cur && nxt && (
-                                        <span className={styles.next} style={{ borderColor: stringColor(s.number), color: stringColor(s.number) }}>
+                                        <span
+                                            className={styles.next}
+                                            style={{ borderColor: stringColor(s.number), color: stringColor(s.number) }}
+                                        >
                                             {label(s.number, f)}
                                         </span>
                                     )}
@@ -138,8 +154,14 @@ const GuitarNeck = ({ current, next, orientation, labelMode, flipped }: GuitarNe
                     <span
                         key={`axis-${f}`}
                         data-fret-axis={f}
-                        className={`${styles.axis} ${SINGLE_MARKS.includes(f) || DOUBLE_MARKS.includes(f) ? styles.marked : ''}`}
-                        style={vertical ? { gridColumn: 1, gridRow: f + 2 } : { gridRow: STRINGS.length + 1, gridColumn: f + 2 }}
+                        className={`${styles.axis} ${
+                            SINGLE_MARKS.includes(f) || DOUBLE_MARKS.includes(f) ? styles.marked : ''
+                        }`}
+                        style={
+                            vertical
+                                ? { gridColumn: 1, gridRow: f + 2 }
+                                : { gridRow: STRINGS.length + 1, gridColumn: f + 2 }
+                        }
                     >
                         {f}
                         {DOUBLE_MARKS.includes(f) && <i className={styles.doubleDot} aria-hidden="true" />}

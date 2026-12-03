@@ -144,19 +144,39 @@ const GuitarView = () => {
     const tools = (
         <div className={styles.tools}>
             <div className={styles.toolGroup} role="group" aria-label="Metronom i odliczanie">
-                <button type="button" className={styles.toggle} aria-pressed={prefs.metronome} onClick={() => setPrefs({ metronome: !prefs.metronome })}>
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    aria-pressed={prefs.metronome}
+                    onClick={() => setPrefs({ metronome: !prefs.metronome })}
+                >
                     Metronom
                 </button>
-                <button type="button" className={styles.toggle} aria-pressed={prefs.countIn} onClick={() => setPrefs({ countIn: !prefs.countIn })}>
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    aria-pressed={prefs.countIn}
+                    onClick={() => setPrefs({ countIn: !prefs.countIn })}
+                >
                     Odliczanie
                 </button>
             </div>
             <div className={styles.toolGroup} role="group" aria-label="Pętla">
                 <span className={styles.toolLabel}>Pętla</span>
-                <button type="button" className={styles.toggle} onClick={player.setLoopStart} title="Początek pętli na bieżącym kroku (klawisz A)">
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    onClick={player.setLoopStart}
+                    title="Początek pętli na bieżącym kroku (klawisz A)"
+                >
                     A{player.loop ? ` ${player.loop.start + 1}` : ''}
                 </button>
-                <button type="button" className={styles.toggle} onClick={player.setLoopEnd} title="Koniec pętli na bieżącym kroku (klawisz B)">
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    onClick={player.setLoopEnd}
+                    title="Koniec pętli na bieżącym kroku (klawisz B)"
+                >
                     B{player.loop ? ` ${player.loop.end + 1}` : ''}
                 </button>
                 {player.loop && (
@@ -186,7 +206,9 @@ const GuitarView = () => {
                             max={20}
                             value={player.trainer.increment}
                             aria-label="O ile BPM przyspieszać po każdej pętli"
-                            onChange={(e) => player.setTrainer({ ...player.trainer, increment: Number(e.target.value) || 1 })}
+                            onChange={(e) =>
+                                player.setTrainer({ ...player.trainer, increment: Number(e.target.value) || 1 })
+                            }
                         />
                         BPM do
                         <input
@@ -196,13 +218,20 @@ const GuitarView = () => {
                             max={BPM_MAX}
                             value={player.trainer.target}
                             aria-label="Docelowe tempo"
-                            onChange={(e) => player.setTrainer({ ...player.trainer, target: Number(e.target.value) || player.bpm })}
+                            onChange={(e) =>
+                                player.setTrainer({ ...player.trainer, target: Number(e.target.value) || player.bpm })
+                            }
                         />
                     </span>
                 )}
             </div>
             <div className={styles.toolGroup} role="group" aria-label="Widok">
-                <button type="button" className={styles.toggle} aria-pressed={prefs.showTab} onClick={() => setPrefs({ showTab: !prefs.showTab })}>
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    aria-pressed={prefs.showTab}
+                    onClick={() => setPrefs({ showTab: !prefs.showTab })}
+                >
                     Tabulatura
                 </button>
                 <label className={styles.toolLabel}>
@@ -244,7 +273,9 @@ const GuitarView = () => {
                     </div>
                     <div className={styles.chip}>
                         <span className={styles.chipNote}>{chipNote(nextNotes)}</span>
-                        <span className={styles.chipText}>{next ? `potem: ${describeStep(next)}` : 'koniec utworu'}</span>
+                        <span className={styles.chipText}>
+                            {next ? `potem: ${describeStep(next)}` : 'koniec utworu'}
+                        </span>
                     </div>
                 </div>
             </header>
@@ -278,10 +309,20 @@ const GuitarView = () => {
 
             <section className={styles.controls} aria-label="Sterowanie utworem">
                 <div className={styles.transport}>
-                    <button type="button" className={styles.iconButton} aria-label="Od początku (Home)" onClick={player.restart}>
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Od początku (Home)"
+                        onClick={player.restart}
+                    >
                         <FontAwesomeIcon icon={faRotateLeft} />
                     </button>
-                    <button type="button" className={styles.iconButton} aria-label="Poprzedni krok (strzałka w lewo)" onClick={player.prev}>
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Poprzedni krok (strzałka w lewo)"
+                        onClick={player.prev}
+                    >
                         <FontAwesomeIcon icon={faBackwardStep} />
                     </button>
                     <button
@@ -293,7 +334,12 @@ const GuitarView = () => {
                     >
                         <FontAwesomeIcon icon={player.isPlaying ? faPause : faPlay} />
                     </button>
-                    <button type="button" className={styles.iconButton} aria-label="Następny krok (strzałka w prawo)" onClick={player.next}>
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Następny krok (strzałka w prawo)"
+                        onClick={player.next}
+                    >
                         <FontAwesomeIcon icon={faForwardStep} />
                     </button>
                     <button
@@ -329,13 +375,23 @@ const GuitarView = () => {
                 </div>
 
                 <div className={styles.tempo} role="group" aria-label="Tempo">
-                    <button type="button" className={styles.tempoButton} aria-label="Wolniej o 5 BPM (strzałka w dół)" onClick={() => player.setBpm(player.bpm - 5)}>
+                    <button
+                        type="button"
+                        className={styles.tempoButton}
+                        aria-label="Wolniej o 5 BPM (strzałka w dół)"
+                        onClick={() => player.setBpm(player.bpm - 5)}
+                    >
                         −
                     </button>
                     <span className={styles.bpm}>
                         {player.bpm} <small>BPM</small>
                     </span>
-                    <button type="button" className={styles.tempoButton} aria-label="Szybciej o 5 BPM (strzałka w górę)" onClick={() => player.setBpm(player.bpm + 5)}>
+                    <button
+                        type="button"
+                        className={styles.tempoButton}
+                        aria-label="Szybciej o 5 BPM (strzałka w górę)"
+                        onClick={() => player.setBpm(player.bpm + 5)}
+                    >
                         +
                     </button>
                     {player.bpm !== song.bpm && (
@@ -356,7 +412,8 @@ const GuitarView = () => {
                 {toolsOpen && tools}
             </section>
             <p className={styles.shortcuts}>
-                Skróty: spacja graj/pauza, strzałki krok i tempo, A/B pętla, Esc wyłącza pętlę, M metronom, T tabulatura.
+                Skróty: spacja graj/pauza, strzałki krok i tempo, A/B pętla, Esc wyłącza pętlę, M metronom, T
+                tabulatura.
             </p>
         </div>
     );

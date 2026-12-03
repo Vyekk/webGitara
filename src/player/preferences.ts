@@ -29,7 +29,15 @@ export function usePlayerPrefs() {
 }
 
 // Postęp w utworach: na którym kroku i w jakim tempie skończyłeś (do „Graj dalej”).
-export type SongProgress = { idSong: string; title: string; author: string; step: number; steps: number; bpm: number; at: number };
+export type SongProgress = {
+    idSong: string;
+    title: string;
+    author: string;
+    step: number;
+    steps: number;
+    bpm: number;
+    at: number;
+};
 const PROGRESS_KEY = 'webgitara:progress';
 
 const readProgress = (): Record<string, SongProgress> => {

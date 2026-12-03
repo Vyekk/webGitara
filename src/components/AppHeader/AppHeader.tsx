@@ -52,7 +52,11 @@ const AppHeader = forwardRef<HTMLElement>((_, ref) => {
             >
                 <FontAwesomeIcon icon={menuOpen ? faXmark : faBars} />
             </button>
-            <nav id="app-nav" aria-label="Nawigacja aplikacji" className={`${styles.nav} ${menuOpen ? styles.navOpen : ''}`}>
+            <nav
+                id="app-nav"
+                aria-label="Nawigacja aplikacji"
+                className={`${styles.nav} ${menuOpen ? styles.navOpen : ''}`}
+            >
                 <NavLink to="/play/dashboard" className={linkClass}>
                     Pulpit
                 </NavLink>
@@ -68,12 +72,20 @@ const AppHeader = forwardRef<HTMLElement>((_, ref) => {
                     </button>
                 )}
                 {canModerate && (
-                    <button type="button" className={styles.item} onClick={() => open(<SongsLibrary isShowingDeletedSongs />)}>
+                    <button
+                        type="button"
+                        className={styles.item}
+                        onClick={() => open(<SongsLibrary isShowingDeletedSongs />)}
+                    >
                         Kosz
                     </button>
                 )}
                 <span className={styles.spacer} />
-                <button type="button" className={`${styles.item} ${styles.settings}`} onClick={() => open(<Settings />)}>
+                <button
+                    type="button"
+                    className={`${styles.item} ${styles.settings}`}
+                    onClick={() => open(<Settings />)}
+                >
                     <FontAwesomeIcon icon={faGear} /> <span>Ustawienia</span>
                 </button>
                 <button type="button" className={styles.item} onClick={handleLogout}>
