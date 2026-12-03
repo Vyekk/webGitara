@@ -9,6 +9,52 @@ import { COMMENT_MAX, parseSongInput } from '../utils/validation';
 
 type DbQueryResult<T> = [T[], any];
 
+type RatingEntry = { userId: string; value: number };
+
+// Oceny i liczba komentarzy dla listy utworów: dwa zapytania zamiast filtrowania wszystkiego dla każdego utworu.
+async function loadRatingsAndCommentCounts(songIds: string[]) {
+    const ratingsBySong = new Map<string, RatingEntry[]>();
+    const commentsCount = new Map<string, number>();
+    if (!songIds.length) return { ratingsBySong, commentsCount };
+
+    const [ratings]: DbQueryResult<any> = await db.query(
+        'SELECT idSong, idUser, rating FROM ratings WHERE idSong IN (?)',
+        [songIds],
+    );
+    for (const r of ratings) {
+        const list = ratingsBySong.get(r.idSong) || [];
+        list.push({ userId: r.idUser, value: r.rating });
+        ratingsBySong.set(r.idSong, list);
+    }
+
+    const [counts]: DbQueryResult<any> = await db.query(
+        'SELECT idSong, COUNT(*) AS count FROM comments WHERE idSong IN (?) GROUP BY idSong',
+        [songIds],
+    );
+    for (const c of counts) commentsCount.set(c.idSong, Number(c.count));
+
+    return { ratingsBySong, commentsCount };
+}
+
+const SONG_SUMMARY_COLUMNS = `s.idSong, s.title, s.idUser, s.default_bpm, s.deleted_by_idUser, u.username`;
+
+// Lista utworów bez tabulatur i treści komentarzy: pełny utwór pobiera GET /api/songs/:id.
+const toSongSummary = (
+    song: any,
+    ratingsBySong: Map<string, RatingEntry[]>,
+    commentsCount: Map<string, number>,
+) => ({
+    idSong: song.idSong,
+    songTitle: song.title,
+    author: song.username || '',
+    idUser: song.idUser,
+    rating: ratingsBySong.get(song.idSong) || [],
+    place: 0,
+    bpm: song.default_bpm,
+    deleted_by_idUser: song.deleted_by_idUser || null,
+    commentsCount: commentsCount.get(song.idSong) || 0,
+});
+
 export const downloadTablature = async (req: Request, res: ExpressResponse): Promise<void> => {
     const { id } = req.params;
     try {
@@ -109,62 +155,20 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
 };
 
 export const getAllSongs = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const includeDeleted = req.query.deleted === 'true';
-        if (includeDeleted && !isPrivileged(req.user)) {
-            res.status(403).json({ error: 'Brak uprawnień' });
-            return;
-        }
-
-        const [songs]: DbQueryResult<any> = await db.query(
-            `SELECT * FROM songs WHERE deleted_by_idUser ${includeDeleted ? 'IS NOT NULL' : 'IS NULL'};`,
-        );
-
-        const [allRatings]: DbQueryResult<any> = await db.query('SELECT idSong, idUser, rating FROM ratings');
-        const [allComments]: DbQueryResult<any> = await db.query(`
-            SELECT c.idComment, c.content, c.idSong, u.idUser, u.username
-            FROM comments c
-            JOIN users u ON c.idUser = u.idUser
-        `);
-        const [allUsers]: DbQueryResult<any> = await db.query('SELECT idUser, username FROM users');
-
-        const formattedSongs: Song[] = songs.map((song) => {
-            const ratings = allRatings
-                .filter((r: any) => r.idSong === song.idSong)
-                .map((r: any) => ({ userId: r.idUser, value: r.rating }));
-
-            const comments = allComments
-                .filter((c: any) => c.idSong === song.idSong)
-                .map((c: any) => ({
-                    idComment: c.idComment,
-                    content: c.content,
-                    author: {
-                        idUser: c.idUser,
-                        username: c.username,
-                    },
-                }));
-
-            const user = allUsers.find((u: any) => u.idUser === song.idUser);
-
-            return {
-                idSong: song.idSong,
-                songTitle: song.title,
-                author: user ? user.username : '',
-                idUser: song.idUser,
-                rating: ratings,
-                place: 0,
-                tablature: JSON.parse(song.tablature) as Tablature,
-                bpm: song.default_bpm,
-                deleted_by_idUser: song.deleted_by_idUser || null,
-                comments: comments,
-            };
-        });
-
-        res.json(formattedSongs);
-    } catch (err) {
-        console.error('Error fetching songs:', err);
-        res.status(500).json({ error: 'Internal server error' });
+    const includeDeleted = req.query.deleted === 'true';
+    if (includeDeleted && !isPrivileged(req.user)) {
+        res.status(403).json({ error: 'Brak uprawnień' });
+        return;
     }
+
+    const [songs]: DbQueryResult<any> = await db.query(
+        `SELECT ${SONG_SUMMARY_COLUMNS}
+         FROM songs s LEFT JOIN users u ON u.idUser = s.idUser
+         WHERE s.deleted_by_idUser ${includeDeleted ? 'IS NOT NULL' : 'IS NULL'}
+         ORDER BY s.created_at DESC`,
+    );
+    const { ratingsBySong, commentsCount } = await loadRatingsAndCommentCounts(songs.map((s) => s.idSong));
+    res.json(songs.map((song) => toSongSummary(song, ratingsBySong, commentsCount)));
 };
 
 export const createSong = async (req: Request, res: Response): Promise<void> => {
@@ -388,65 +392,47 @@ export const deleteCommentFromSong = async (req: Request, res: Response): Promis
     }
 };
 
-export const getTopRatedSongs = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const [songs]: DbQueryResult<any> = await db.query(`
-            SELECT s.*, 
-                COUNT(r.idRating) AS rating_count, 
-                AVG(r.rating) AS average_rating
-            FROM songs s
-            LEFT JOIN ratings r ON s.idSong = r.idSong
-            WHERE s.deleted_by_idUser IS NULL
-            GROUP BY s.idSong
-        `);
+export const getTopRatedSongs = async (_req: Request, res: Response): Promise<void> => {
+    const [songs]: DbQueryResult<any> = await db.query(`
+        SELECT ${SONG_SUMMARY_COLUMNS},
+            COUNT(r.idRating) AS rating_count,
+            AVG(r.rating) AS average_rating
+        FROM songs s
+        LEFT JOIN users u ON u.idUser = s.idUser
+        LEFT JOIN ratings r ON s.idSong = r.idSong
+        WHERE s.deleted_by_idUser IS NULL
+        GROUP BY s.idSong
+    `);
 
-        if (songs.length === 0) {
-            res.json([]);
-            return;
-        }
-
-        const totalRatings = songs.reduce((sum: number, s: any) => sum + (s.rating_count || 0), 0);
-        const totalAverage = songs.reduce(
-            (sum: number, s: any) => sum + (s.average_rating || 0) * (s.rating_count || 0),
-            0,
-        );
-        const globalAverage = totalRatings > 0 ? totalAverage / totalRatings : 0;
-        const m = totalRatings / songs.length;
-
-        const [allRatings]: DbQueryResult<any> = await db.query('SELECT idSong, idUser, rating FROM ratings');
-        const [allUsers]: DbQueryResult<any> = await db.query('SELECT idUser, username FROM users');
-
-        const weightedSongs = songs.map((song) => {
-            const v = song.rating_count || 0;
-            const r = song.average_rating || 0;
-            const weightedScore = (v / (v + m)) * r + (m / (v + m)) * globalAverage;
-            const ratings = allRatings
-                .filter((rat: any) => rat.idSong === song.idSong)
-                .map((rat: any) => ({ userId: rat.idUser, value: rat.rating }));
-            const user = allUsers.find((u: any) => u.idUser === song.idUser);
-            return {
-                ...song,
-                averageRating: weightedScore,
-                id: song.idSong,
-                songTitle: song.title,
-                author: user ? user.username : '',
-                rating: ratings,
-                bpm: song.default_bpm,
-                tablature: JSON.parse(song.tablature) as Tablature,
-            };
-        });
-
-        const ratedSongs = weightedSongs.filter((song) => Array.isArray(song.rating) && song.rating.length > 0);
-        ratedSongs.sort((a, b) => b.averageRating - a.averageRating);
-        const updatedSongs = ratedSongs.map((song, idx) => ({
-            ...song,
-            place: idx < 3 ? idx + 1 : 0,
-        }));
-        res.json(updatedSongs.filter((s) => s.place > 0));
-    } catch (error) {
-        console.error('Error in getTopRatedSongs:', error);
-        res.status(500).json({ message: 'Internal server error' });
+    const rated = songs.filter((s: any) => Number(s.rating_count) > 0);
+    if (rated.length === 0) {
+        res.json([]);
+        return;
     }
+
+    // Średnia ważona (jak w rankingach typu IMDb): utwór z jedną oceną 5 nie wyprzedza utworu z wieloma ocenami 4,8.
+    const totalRatings = rated.reduce((sum: number, s: any) => sum + Number(s.rating_count), 0);
+    const totalScore = rated.reduce((sum: number, s: any) => sum + Number(s.average_rating) * Number(s.rating_count), 0);
+    const globalAverage = totalScore / totalRatings;
+    const m = totalRatings / songs.length;
+
+    const top = rated
+        .map((song: any) => {
+            const v = Number(song.rating_count);
+            const r = Number(song.average_rating);
+            return { song, score: (v / (v + m)) * r + (m / (v + m)) * globalAverage };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3);
+
+    const { ratingsBySong, commentsCount } = await loadRatingsAndCommentCounts(top.map((t) => t.song.idSong));
+    res.json(
+        top.map(({ song, score }, idx) => ({
+            ...toSongSummary(song, ratingsBySong, commentsCount),
+            averageRating: score,
+            place: idx + 1,
+        })),
+    );
 };
 
 export const saveLastPlayedSong = async (req: Request, res: Response) => {
@@ -485,59 +471,19 @@ export const saveLastPlayedSong = async (req: Request, res: Response) => {
 };
 
 export const getLastPlayedSongs = async (req: Request, res: Response) => {
-    try {
-        const { idUser } = req.params;
-
-        if (!idUser) {
-            res.status(400).json({ message: 'idUser jest wymagane' });
-            return;
-        }
-
-        const [rows] = await db.query(
-            `SELECT idSong FROM lastplayedsongs
-             WHERE idUser = ?
-             ORDER BY lastPlayed DESC
-             LIMIT 3`,
-            [idUser],
-        );
-
-        const songIds = (rows as any[]).map((row) => row.idSong);
-
-        if (songIds.length === 0) {
-            res.json([]);
-            return;
-        }
-
-        const [songs] = await db.query(`SELECT * FROM songs WHERE idSong IN (?) AND deleted_by_idUser IS NULL`, [
-            songIds,
-        ]);
-        const [allUsers]: DbQueryResult<any> = await db.query('SELECT idUser, username FROM users');
-        const [allRatings]: DbQueryResult<any> = await db.query('SELECT idSong, idUser, rating FROM ratings');
-
-        const songsArray = songs as any[];
-        const sortedSongs = songIds
-            .map((id) => {
-                const s = songsArray.find((song) => song.idSong === id);
-                if (!s) return null;
-                const user = allUsers.find((u: any) => u.idUser === s.idUser);
-                const ratings = allRatings
-                    .filter((r: any) => r.idSong === s.idSong)
-                    .map((r: any) => ({ userId: r.idUser, value: r.rating }));
-                return {
-                    ...s,
-                    songTitle: s.songTitle || s.title || '',
-                    author: user ? user.username : '',
-                    rating: ratings,
-                    tablature: JSON.parse(s.tablature),
-                };
-            })
-            .filter(Boolean);
-
-        res.json(sortedSongs);
-    } catch (error) {
-        console.error('Error in getLastPlayedSongs:', error);
-        res.status(500).json({ message: 'Internal server error' });
-    }
+    const { idUser } = req.params;
+    const [songs]: DbQueryResult<any> = await db.query(
+        `SELECT ${SONG_SUMMARY_COLUMNS}
+         FROM lastplayedsongs lp
+         JOIN songs s ON s.idSong = lp.idSong
+         LEFT JOIN users u ON u.idUser = s.idUser
+         WHERE lp.idUser = ? AND s.deleted_by_idUser IS NULL
+         ORDER BY lp.lastPlayed DESC
+         LIMIT 3`,
+        [idUser],
+    );
+    const { ratingsBySong, commentsCount } = await loadRatingsAndCommentCounts(songs.map((s) => s.idSong));
+    res.json(songs.map((song) => toSongSummary(song, ratingsBySong, commentsCount)));
 };
 
 export const rateSong = async (req: Request, res: Response): Promise<void> => {
@@ -642,12 +588,24 @@ export const dismissSongReports = async (req: Request, res: Response): Promise<v
     res.json({ message: 'Zgłoszenia zostały odrzucone', removed: result?.affectedRows || 0 });
 };
 
-export const getAllReportedSongs = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const [rows]: DbQueryResult<any> = await db.query('SELECT * FROM reported_songs');
-        res.json(rows);
-    } catch (err) {
-        console.error('Error fetching all reported songs:', err);
-        res.status(500).json({ error: 'Internal server error' });
+export const restoreSong = async (req: Request, res: Response): Promise<void> => {
+    const [rows]: DbQueryResult<any> = await db.query(
+        'SELECT idUser FROM songs WHERE idSong = ? AND deleted_by_idUser IS NOT NULL',
+        [req.params.id],
+    );
+    if (!rows.length) {
+        res.status(404).json({ error: 'Utworu nie ma w koszu' });
+        return;
     }
+    await db.query('UPDATE songs SET deleted_by_idUser = NULL, updated_at = CURRENT_TIMESTAMP WHERE idSong = ?', [
+        req.params.id,
+    ]);
+    await recalculateUserStats(rows[0].idUser);
+    res.json({ message: 'Utwór został przywrócony' });
 };
+
+export const getAllReportedSongs = async (req: Request, res: Response): Promise<void> => {
+    const [rows]: DbQueryResult<any> = await db.query('SELECT * FROM reported_songs');
+    res.json(rows);
+};
+

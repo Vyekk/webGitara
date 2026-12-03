@@ -5,7 +5,7 @@ import { Rating } from 'components/Rating/Rating';
 import styles from 'components/SongTile/SongTile.module.scss';
 import Title from 'components/Title/Title';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faComment,
@@ -21,7 +21,7 @@ import { useAuth } from 'context/AuthContext';
 import useRequiredUser from 'utils/useRequiredUser';
 
 type SongTileProps = {
-    song: Song;
+    song: SongSummary;
     isLarge?: boolean;
 };
 

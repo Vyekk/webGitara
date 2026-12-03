@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Song, User } from '../types';
+import { SongSummary, User } from '../types';
 import { SongsService } from 'services/SongsService';
 import { UsersService } from 'services/UsersService';
 import { AuthService } from 'services/AuthService';
@@ -17,7 +17,7 @@ type AuthContextType = {
     isFavourite: (songId: string) => boolean;
     refreshUser: () => Promise<void>;
     saveLastPlayedSong: (songId: string) => void;
-    getLastPlayedSongs: () => Promise<Song[]>;
+    getLastPlayedSongs: () => Promise<SongSummary[]>;
     isReported: (idSong: string) => boolean;
     toggleReported: (idSong: string) => Promise<void>;
 };

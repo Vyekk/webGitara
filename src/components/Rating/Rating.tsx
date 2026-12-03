@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Star } from 'components/Star/Star';
 import styles from './Rating.module.scss';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 import useRequiredUser from 'utils/useRequiredUser';
 import { useSongs } from 'context/SongsContext';
 
-const Rating = ({ song, isHover }: { song: Song; isHover: boolean }) => {
+const Rating = ({ song, isHover }: { song: SongSummary; isHover: boolean }) => {
     const user = useRequiredUser();
     const { rateSong, refreshSongs } = useSongs();
     const userId = user.idUser;

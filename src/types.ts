@@ -28,6 +28,10 @@ export type Song = {
     bpm: number;
 };
 
+// Utwór na liście (biblioteka, ranking, ostatnio grane): bez tabulatury i treści komentarzy,
+// tylko ich liczba. Pełny utwór pobiera się po otwarciu (GET /api/songs/:id).
+export type SongSummary = Omit<Song, 'tablature' | 'comments'> & { commentsCount?: number };
+
 export type ChordPosition = {
     guitarString: number;
     guitarFret: number | null | string;

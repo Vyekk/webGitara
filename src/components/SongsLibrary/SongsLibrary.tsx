@@ -8,7 +8,7 @@ import { faHeart } from '@fortawesome/free-solid-svg-icons';
 import { useSongs } from 'context/SongsContext';
 import useRequiredUser from 'utils/useRequiredUser';
 import { useAuth } from 'context/AuthContext';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 
 interface SongsLibraryProps {
     isShowingDeletedSongs?: boolean;
@@ -19,7 +19,7 @@ const SongsLibrary = ({ isShowingDeletedSongs }: SongsLibraryProps) => {
         isShowingDeletedSongs ? 'deletedSongs' : 'allSongs',
     );
     const [searchTerm, setSearchTerm] = useState('');
-    const [filteredSongs, setFilteredSongs] = useState<Song[]>([]);
+    const [filteredSongs, setFilteredSongs] = useState<SongSummary[]>([]);
     const [isShowingFavourites, setIsShowingFavourites] = useState(false);
     const { isFavourite } = useAuth();
 
@@ -32,7 +32,7 @@ const SongsLibrary = ({ isShowingDeletedSongs }: SongsLibraryProps) => {
     const handleShowFavourites = () => {
         setIsShowingFavourites((prev) => !prev);
         if (!isShowingFavourites) {
-            let newFilteredSongs: Song[] = [];
+            let newFilteredSongs: SongSummary[] = [];
             if (buttonType === 'mySongs' && user) {
                 newFilteredSongs = filteredSongs.filter((song) => {
                     return isFavourite(song.idSong);

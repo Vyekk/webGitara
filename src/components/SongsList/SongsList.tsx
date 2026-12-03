@@ -1,10 +1,10 @@
 import styles from 'components/SongsList/SongsList.module.scss';
 import { SongTile } from 'components/SongTile/SongTile';
-import { Song } from 'types';
+import { SongSummary } from 'types';
 
 type SongsListProps = {
     isVertical?: boolean;
-    songs: Song[];
+    songs: SongSummary[];
     searchTerm?: string;
     isShowingFavourites?: boolean;
 };

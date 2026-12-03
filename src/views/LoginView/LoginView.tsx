@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Logo from 'components/Logo/Logo';
 import Section from 'components/Section/Section';
-import loginPageImage from 'assets/login-page-background.png';
+import loginPageImage from 'assets/login-page-background.webp';
 import styles from 'views/LoginView/LoginView.module.scss';
 import Modal from 'components/Modal/Modal';
 import AuthForm from 'components/Form/AuthForm';

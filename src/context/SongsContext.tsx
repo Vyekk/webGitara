@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Song, Comment } from '../types';
+import { SongSummary, Comment } from '../types';
 import { SongsService } from 'services/SongsService';
 import useRequiredUser from 'utils/useRequiredUser';
 
@@ -15,13 +15,13 @@ type SongHistoryVersion = { version_number: number; edited_at: string };
 
 type ReportedSong = { idSong: string };
 type SongsContextType = {
-    songs: Song[];
+    songs: SongSummary[];
     refreshSongs: () => Promise<void>;
     deleteSong: (id: string) => Promise<void>;
-    getDeletedSongs: () => Song[];
+    getDeletedSongs: () => SongSummary[];
     addSong: (newSong: SongBackendDto) => Promise<void>;
     updateSong: (updatedSong: SongBackendDto) => Promise<void>;
-    getTopRated?: () => Promise<Song[]>;
+    getTopRated?: () => Promise<SongSummary[]>;
     addCommentToSong: (songId: string, comment: Comment) => Promise<void>;
     deleteCommentFromSong: (songId: string, commentId: string) => Promise<void>;
     restoreSong: (id: string) => Promise<void>;
@@ -37,8 +37,8 @@ type SongsContextType = {
 const SongsContext = createContext<SongsContextType | undefined>(undefined);
 
 export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
-    const [songs, setSongs] = useState<Song[]>([]);
-    const [deletedSongs, setDeletedSongs] = useState<Song[]>([]);
+    const [songs, setSongs] = useState<SongSummary[]>([]);
+    const [deletedSongs, setDeletedSongs] = useState<SongSummary[]>([]);
     const [reportedSongIds, setReportedSongIds] = useState<string[]>([]);
     const user = useRequiredUser();
     const songsService = new SongsService();
@@ -82,21 +82,7 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
             throw new Error('Nie masz uprawnień do przywracania utworów.');
         }
 
-        const song = deletedSongs.find((s) => s.idSong === id);
-        if (!song) throw new Error('Nie znaleziono utworu.');
-        if (!song.deleted_by_idUser) {
-            throw new Error('Utwór nie jest oznaczony jako usunięty.');
-        }
-
-        const updatedSong = {
-            idSong: song.idSong,
-            idUser: song.idUser,
-            title: song.songTitle,
-            default_bpm: song.bpm,
-            tablature: song.tablature,
-            deleted_by_idUser: null,
-        };
-        await songsService.updateSong(updatedSong);
+        await songsService.restoreSong(id);
         await refreshSongs();
     };
 
@@ -148,21 +134,9 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
         await refreshSongs();
     };
 
+    // Uprawnienia (autor komentarza albo moderator) sprawdza backend.
     const deleteCommentFromSong = async (songId: string, commentId: string) => {
         if (!user) throw new Error('Użytkownik niezalogowany.');
-
-        const song = songs.find((s) => s.idSong === songId);
-        if (!song) throw new Error('Nie znaleziono utworu.');
-
-        const comment = song.comments?.find((c) => c.idComment === commentId);
-        if (!comment) throw new Error('Nie znaleziono komentarza.');
-
-        const isAdminOrModerator =
-            Array.isArray(user.roles) && (user.roles.includes('admin') || user.roles.includes('moderator'));
-        if (comment.author.idUser !== user.idUser && !isAdminOrModerator) {
-            throw new Error('Nie możesz usunąć cudzego komentarza.');
-        }
-
         await songsService.deleteCommentFromSong(songId, commentId);
         await refreshSongs();
     };
