@@ -189,7 +189,8 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
         setIsPlaying(false);
     }, []);
 
-    const play = useCallback(async () => {
+    // fromIndex: opcjonalnie krok, od którego zacząć (np. odsłuch od zaznaczonego miejsca w edytorze).
+    const play = useCallback(async (fromIndex?: number) => {
         if (steps.length === 0) return;
         await startAudio();
         try {
@@ -198,7 +199,12 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
             return;
         }
         const transport = getTransport();
-        let from = currentStep >= lastStep && !loop ? 0 : currentStep;
+        let from =
+            typeof fromIndex === 'number'
+                ? Math.min(lastStep, Math.max(0, fromIndex))
+                : currentStep >= lastStep && !loop
+                  ? 0
+                  : currentStep;
         if (loop && (from < loop.start || from > loop.end)) from = loop.start;
         loopPasses.current = 0;
         setCurrentStep(from);

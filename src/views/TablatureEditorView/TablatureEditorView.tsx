@@ -138,7 +138,8 @@ const TablatureEditorView = () => {
 
     // Odsłuch: gramy migawkę tabulatury z chwili kliknięcia, żeby edycja w trakcie nie przerywała grania.
     const [preview, setPreview] = useState<{ tablature: Tablature; positions: TabPosition[] } | null>(null);
-    const [pendingPlay, setPendingPlay] = useState(false);
+    // Krok, od którego zacząć odsłuch (null = nic nie czeka na start).
+    const [pendingPlay, setPendingPlay] = useState<number | null>(null);
     const player = usePlayer(preview?.tablature ?? null, newSongBpm, tone);
     const playingPosition = player.isPlaying && preview ? preview.positions[player.currentStep] : undefined;
 
@@ -147,10 +148,11 @@ const TablatureEditorView = () => {
     }, []);
 
     useEffect(() => {
-        if (!pendingPlay || !preview || player.steps !== preview.tablature || player.currentStep !== 0) return;
-        setPendingPlay(false);
-        player.play();
-    }, [pendingPlay, preview, player.steps, player.currentStep, player.play]);
+        if (pendingPlay === null || !preview || player.steps !== preview.tablature) return;
+        const from = pendingPlay;
+        setPendingPlay(null);
+        player.play(from);
+    }, [pendingPlay, preview, player.steps, player.play]);
 
     // Nakłada technikę na klikniętą nutę (drugie kliknięcie tej samej techniki ją zdejmuje).
     const handleTechnique = (technique: Technique, bend?: number) => {
@@ -191,7 +193,14 @@ const TablatureEditorView = () => {
             return;
         }
         setPreview(converted);
-        setPendingPlay(true);
+        // Od zaznaczonej kolumny (pierwszy krok w niej albo za nią), a bez zaznaczenia od początku.
+        const line = activeColumn?.tablatureLineNumber;
+        const column = Number(activeColumn?.tablatureColumnNumber);
+        const start =
+            line && column
+                ? converted.positions.findIndex((p) => p.line > line || (p.line === line && p.column >= column))
+                : 0;
+        setPendingPlay(Math.max(0, start));
     };
     const location = useLocation();
     const { songs, addSong, updateSong, getSongHistoryVersions, getSongHistoryVersion } = useSongs();
@@ -681,7 +690,13 @@ const TablatureEditorView = () => {
                             disabled={!player.isReady}
                         >
                             <FontAwesomeIcon icon={player.isPlaying ? faStop : faPlay} />
-                            {player.isPlaying ? 'Zatrzymaj' : player.isReady ? 'Odsłuchaj' : 'Wczytuję dźwięki…'}
+                            {player.isPlaying
+                                ? 'Zatrzymaj'
+                                : !player.isReady
+                                  ? 'Wczytuję dźwięki…'
+                                  : activeColumn?.tablatureColumnNumber
+                                    ? 'Odsłuchaj od zaznaczenia'
+                                    : 'Odsłuchaj'}
                         </button>
                         <span className={styles.toolLabel}>{newSongBpm} BPM</span>
                     </div>
