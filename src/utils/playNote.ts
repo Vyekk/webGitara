@@ -160,7 +160,13 @@ export type NoteOptions = {
     velocity?: number;
 };
 
-export function playNote(stringNumber: number, fret: number, durationSec: number, time?: number, opts: NoteOptions = {}) {
+export function playNote(
+    stringNumber: number,
+    fret: number,
+    durationSec: number,
+    time?: number,
+    opts: NoteOptions = {},
+) {
     const open = OPEN_STRING_MIDI[stringNumber];
     if (open === undefined || !fxInput) return;
     const midi = open + fret;
@@ -171,7 +177,8 @@ export function playNote(stringNumber: number, fret: number, durationSec: number
 
     const t = time ?? now();
     const { technique, bend = 2 } = opts;
-    const legato = technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
+    const legato =
+        technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
     // Przesunięcie wysokości względem próbki.
     const base = midi - sampleMidi;
 
