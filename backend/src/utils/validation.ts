@@ -9,7 +9,8 @@ export const TITLE_MAX = 40; // songs.title varchar(40)
 export const COMMENT_MAX = 100; // comments.content varchar(100)
 export const BPM_MIN = 30;
 export const BPM_MAX = 300;
-export const MAX_STEPS = 2000;
+// Ok. 20 minut gęstego grania (np. 8,5-minutowy utwór w 212 BPM na samych szesnastkach to ok. 7200 kroków).
+export const MAX_STEPS = 20000;
 export const MAX_FRET = 24;
 export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n'];
 export type SongTone = { type: 'clean' | 'crunch' | 'distortion'; gain: number };

@@ -2,6 +2,9 @@
 
 // Jedna linia tabulatury: 50 kolumn. Na wąskich ekranach przewija się w poziomie.
 .tablatureEditorWrapper {
+    // Przy długich utworach (setki linii) przeglądarka nie rysuje linii poza ekranem.
+    content-visibility: auto;
+    contain-intrinsic-size: auto 210px;
     display: flex;
     flex-direction: column;
     width: 100%;

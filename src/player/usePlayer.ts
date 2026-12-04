@@ -98,13 +98,19 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
         steps.forEach((step, index) => {
             transport.schedule((time) => {
                 const seconds = (stepDurationQuarters(step) * 60) / bpmRef.current;
-                playableNotes(step).forEach((n) =>
-                    playNote(n.guitarString, n.guitarFret, seconds, time, {
-                        technique: n.technique,
-                        bend: n.bend,
-                        fromFret: before[index]?.[n.guitarString],
-                    }),
-                );
+                // Gra „po ludzku”: akord uderzany od grubej struny z kilkumilisekundowym przesunięciem,
+                // każde uderzenie z lekko inną siłą.
+                playableNotes(step)
+                    .slice()
+                    .sort((x, y) => y.guitarString - x.guitarString)
+                    .forEach((n, k) =>
+                        playNote(n.guitarString, n.guitarFret, seconds, time + k * 0.007, {
+                            technique: n.technique,
+                            bend: n.bend,
+                            fromFret: before[index]?.[n.guitarString],
+                            velocity: 0.82 + Math.random() * 0.18,
+                        }),
+                    );
                 const range = loopRef.current;
                 if (range && index === range.start) {
                     // Trener tempa: po każdym pełnym przejściu pętli szybciej, aż do celu.

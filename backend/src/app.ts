@@ -38,7 +38,8 @@ app.use(
         credentials: true,
     }),
 );
-app.use(express.json({ limit: '1mb' }));
+// Długie tabulatury (do 20 tys. kroków) zajmują kilka MB JSON-a.
+app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
 
 app.use('/api/users', userRoutes);
