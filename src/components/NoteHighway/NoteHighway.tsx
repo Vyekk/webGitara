@@ -25,7 +25,9 @@ interface NoteHighwayProps {
 type HighwayNote = {
     key: string;
     start: number;
-    // Długość do narysowania: czas trwania, ale nie dłużej niż do następnej nuty w tym samym miejscu.
+    // Odstęp do następnej nuty w tym samym miejscu (wysokość kostki, żeby się nie nakładały).
+    gap: number;
+    // Czas trwania dźwięku do narysowania jako cienki ogon nad kostką.
     length: number;
     string: number;
     fret: number;
@@ -85,12 +87,14 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                 const open = n.guitarFret === 0 || n.technique === 'dead';
                 const column = open ? `open-${n.guitarString}` : `fret-${n.guitarFret}`;
                 const next = nextInColumn.get(column);
-                const length = Math.max(1, Math.min(duration, next !== undefined ? next - starts[i] : duration));
+                const gap = next !== undefined ? next - starts[i] : 4 * PPQ;
+                const length = Math.max(1, Math.min(duration, gap));
                 const sameFret = played.filter((m) => m.guitarFret === n.guitarFret && m.guitarFret !== 0);
                 const openStrings = played.filter((m) => m.guitarFret === 0 || m.technique === 'dead');
                 out.push({
                     key: `${i}-${k}`,
                     start: starts[i],
+                    gap,
                     length,
                     string: n.guitarString,
                     fret: n.guitarFret,
@@ -149,12 +153,20 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     const start = Number(node.dataset.start);
                     const length = Number(node.dataset.length || 0);
                     node.style.transform = `translateY(${-(start - now) * scale}px)`;
-                    if (length) {
-                        const h = Math.max(node.dataset.open ? 8 : 6, length * scale - 3);
+                    if (node.dataset.gap) {
+                        // Kostka: stała wysokość, niższa tylko wtedy, gdy następna nuta w tym miejscu jest blisko.
+                        const max = node.dataset.open ? 6 : 14;
+                        const h = Math.max(3, Math.min(max, Number(node.dataset.gap) * scale - 2));
                         node.style.height = `${h}px`;
-                        node.dataset.small = h < 15 ? '1' : '';
+                        node.dataset.small = h < 12 ? '1' : '';
                     }
-                    node.style.opacity = start + length <= now ? '0' : '1';
+                    if (node.dataset.tail) {
+                        // Ogon dłuższego dźwięku nad kostką.
+                        const h = Number(node.dataset.tail) * scale - 16;
+                        node.style.height = `${Math.max(0, h)}px`;
+                        node.style.display = h > 6 ? '' : 'none';
+                    }
+                    node.style.opacity = start + Math.max(length, 1) <= now ? '0' : '1';
                 });
                 // Ścieżki slide i legato: od dolnej krawędzi nuty startowej do dolnej krawędzi docelowej.
                 const svg = svgRef.current;
@@ -167,8 +179,8 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     svg.querySelectorAll<SVGPathElement>('path[data-from]').forEach((path) => {
                         const x1 = centerX(Number(path.dataset.fromFret));
                         const x2 = centerX(Number(path.dataset.toFret));
-                        const y1 = height - (Number(path.dataset.from) - now) * scale;
-                        const y2 = height - (Number(path.dataset.to) - now) * scale;
+                        const y1 = height - (Number(path.dataset.from) - now) * scale - 7;
+                        const y2 = height - (Number(path.dataset.to) - now) * scale - 7;
                         const mid = (y1 + y2) / 2;
                         path.setAttribute('d', `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`);
                         path.style.opacity = Number(path.dataset.to) <= now ? '0' : '1';
@@ -216,39 +228,48 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     <span
                         key={n.key}
                         data-start={n.start}
-                        data-length={n.length}
+                        data-gap={n.gap}
                         data-open="1"
                         className={`${styles.openNote} ${n.cross ? styles.crossed : ''}`}
-                        style={
-                            {
-                                '--color': stringColor(n.string),
-                                '--index': n.index,
-                            } as CSSProperties
-                        }
+                        style={{ '--color': stringColor(n.string), '--index': n.index } as CSSProperties}
                     >
-                        {n.cross && <i className={styles.cross}>✕</i>}
-                        {n.mark && <i className={styles.mark}>{n.mark}</i>}
+                        {n.cross &&
+                            [0, 1, 2, 3].map((k) => (
+                                <i key={k} className={styles.cross}>
+                                    ✕
+                                </i>
+                            ))}
                     </span>
                 ) : (
-                    <span
-                        key={n.key}
-                        data-start={n.start}
-                        data-length={n.length}
-                        className={`${styles.note} ${n.cross ? styles.crossed : ''}`}
-                        style={
-                            {
-                                gridColumn: n.fret + 2,
-                                '--color': stringColor(n.string),
-                                '--count': n.count,
-                                '--index': n.index,
-                            } as CSSProperties
-                        }
-                    >
-                        <span className={styles.text}>
-                            {n.label}
-                            {n.mark && <i className={styles.mark}>{n.mark}</i>}
-                        </span>
-                    </span>
+                    [
+                        <span
+                            key={`${n.key}-tail`}
+                            data-start={n.start}
+                            data-tail={n.length}
+                            data-length={n.length}
+                            className={styles.tail}
+                            style={{ gridColumn: n.fret + 2, '--color': stringColor(n.string) } as CSSProperties}
+                        />,
+                        <span
+                            key={n.key}
+                            data-start={n.start}
+                            data-gap={n.gap}
+                            className={styles.note}
+                            style={
+                                {
+                                    gridColumn: n.fret + 2,
+                                    '--color': stringColor(n.string),
+                                    '--count': n.count,
+                                    '--index': n.index,
+                                } as CSSProperties
+                            }
+                        >
+                            <span className={styles.text}>
+                                {n.label}
+                                {n.mark && <i className={styles.mark}>{n.mark}</i>}
+                            </span>
+                        </span>,
+                    ]
                 ),
             )}
         </div>

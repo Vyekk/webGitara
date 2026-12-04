@@ -45,32 +45,35 @@
 }
 
 .slidePath {
-    stroke-width: 6px;
-    opacity: 0.75;
+    stroke-width: 3px;
+    opacity: 0.55;
 }
 
 .legatoPath {
-    stroke-width: 2.5px;
-    stroke-dasharray: 5 5;
+    stroke-width: 2px;
+    stroke-dasharray: 4 4;
+    opacity: 0.5;
 }
 
+// Nuta na progu: mała kostka w chwili uderzenia (stała wysokość, niższa tylko przy gęstych nutach).
 .note {
     grid-row: 1;
     align-self: end;
     justify-self: start;
     position: relative;
-    z-index: 1;
+    z-index: 2;
     width: calc((100% - 6px) / var(--count));
     margin-left: calc(3px + (100% - 6px) / var(--count) * var(--index));
-    border-radius: 9px;
+    height: 14px;
+    border-radius: 5px;
     background: var(--color);
-    box-shadow: 0 0 12px color-mix(in srgb, var(--color) 45%, transparent);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--color) 35%, transparent);
     color: #07080c;
-    font-size: 12px;
+    font-size: 10px;
     font-weight: 800;
     line-height: 1;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
     overflow: hidden;
     white-space: nowrap;
@@ -78,7 +81,7 @@
     transition: opacity 0.15s ease-out;
 
     &[data-small='1'] {
-        border-radius: 4px;
+        border-radius: 2px;
 
         .text {
             display: none;
@@ -86,54 +89,61 @@
     }
 }
 
-.text {
-    padding-bottom: 3px;
+// Ogon dłuższego dźwięku: cienki, półprzezroczysty pasek nad kostką.
+.tail {
+    grid-row: 1;
+    align-self: end;
+    justify-self: center;
+    position: relative;
+    z-index: 1;
+    width: 4px;
+    margin-bottom: 15px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color) 45%, transparent);
+    will-change: transform;
+    transition: opacity 0.15s ease-out;
 }
 
-// Pusta struna: belka przez całą szerokość pasa, jak w Rocksmicie. Kilka pustych strun naraz
-// układa się lekko jedna nad drugą.
+// Pusta struna: cienka linia przez całą szerokość pasa, jak w Rocksmicie.
+// Kilka pustych strun naraz układa się jedna nad drugą.
 .openNote {
     grid-row: 1;
     grid-column: 2 / -1;
     align-self: end;
     position: relative;
     z-index: 1;
-    margin: 0 4px calc(var(--index) * 5px);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--color) 80%, transparent);
-    box-shadow: 0 0 14px color-mix(in srgb, var(--color) 40%, transparent);
+    height: 6px;
+    margin: 0 4px calc(var(--index) * 8px);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color) 60%, transparent);
     display: flex;
     align-items: center;
-    justify-content: center;
-    color: #07080c;
-    font-weight: 900;
+    justify-content: space-around;
+    color: #f4f4f6;
     will-change: transform;
     transition: opacity 0.15s ease-out;
 }
 
-// Palm mute i stłumiona struna: znak ✕ na środku.
+// Palm mute i stłumiona struna: kilka małych znaków ✕ wzdłuż linii.
 .cross {
     font-style: normal;
-    font-size: 14px;
+    font-size: 9px;
     line-height: 1;
+    text-shadow: 0 0 2px #000;
 }
 
 .openNote[data-small='1'] .cross {
-    font-size: 10px;
+    display: none;
 }
 
 .crossed {
-    background: repeating-linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--color) 80%, transparent) 0 18px,
-        color-mix(in srgb, var(--color) 60%, transparent) 18px 20px
-    );
+    background: color-mix(in srgb, var(--color) 45%, transparent);
 }
 
 // Znaczek techniki na kapsule.
 .mark {
-    margin-left: 3px;
+    margin-left: 2px;
     font-style: normal;
-    font-size: 11px;
+    font-size: 9px;
     opacity: 0.8;
 }
