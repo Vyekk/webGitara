@@ -9,7 +9,7 @@
     border-bottom: 3px solid var(--brand);
     // Perspektywa jak w Rocksmicie: pas pochylony w głąb, dolna krawędź (chwila uderzenia)
     // zostaje dokładnie nad gryfem, więc nuty dalej trafiają w swoje progi.
-    transform: perspective(700px) rotateX(32deg);
+    transform: perspective(1000px) rotateX(20deg);
     transform-origin: 50% 100%;
 }
 

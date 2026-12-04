@@ -72,11 +72,11 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
         });
     }, [steps, starts]);
 
-    // Obszar ręki wokół kroku: progi grane w pobliżu (do ok. 8 kroków w każdą stronę).
+    // Obszar ręki wokół kroku: progi grane w pobliżu (do 4 kroków w każdą stronę).
     const handZone = (i: number): [number, number] => {
         let lo = Infinity;
         let hi = -Infinity;
-        for (let j = Math.max(0, i - 8); j <= Math.min(steps.length - 1, i + 8); j++) {
+        for (let j = Math.max(0, i - 4); j <= Math.min(steps.length - 1, i + 4); j++) {
             playableNotes(steps[j]).forEach((n) => {
                 if (n.guitarFret > 0 && n.technique !== 'dead') {
                     lo = Math.min(lo, n.guitarFret);
