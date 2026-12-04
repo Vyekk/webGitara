@@ -16,6 +16,12 @@ function parseFormDataKey(key: string) {
 
 export type TabPosition = { line: number; column: number };
 
+// Dane nuty, których nie da się zapisać w komórce edytora (wybrzmiewanie i przebieg podciągnięcia
+// z importu Rocksmitha). Pamiętamy je przy komórce; jeśli jej treść się nie zmieni, wracają przy zapisie.
+type NoteExtras = { value: string; sustain?: number; bendPoints?: [number, number][] };
+const noteExtras = new Map<string, NoteExtras>();
+export const clearNoteExtras = () => noteExtras.clear();
+
 export const convertFormDataToTablature = (formData: FormDataMap, formDataDuration: FormDataMap): Tablature =>
     convertFormDataWithPositions(formData, formDataDuration).tablature;
 
@@ -33,6 +39,8 @@ export const convertFormDataWithPositions = (
         // Komórka: numer progu, opcjonalnie z techniką (h7, 7b, x...). Kreska taktowa i puste pola pomijamy.
         const cell = parseCell(formData[key]);
         if (!cell) continue;
+        const extras = noteExtras.get(key);
+        const kept = extras && extras.value === formData[key] ? extras : undefined;
         const durationKey = `duration-${lineIndex}-${columnIndex}`;
         const durationSymbol = formDataDuration[durationKey];
         const duration = durationSymbol ? getDurationValueFromSymbol(durationSymbol) ?? durationSymbol : '4n';
@@ -52,6 +60,9 @@ export const convertFormDataWithPositions = (
             duration,
             ...(cell.technique ? { technique: cell.technique } : {}),
             ...(cell.bend ? { bend: cell.bend } : {}),
+            ...(cell.vibrato ? { vibrato: true } : {}),
+            ...(kept?.sustain ? { sustain: kept.sustain } : {}),
+            ...(kept?.bendPoints && cell.technique === 'bend' ? { bendPoints: kept.bendPoints } : {}),
         });
     }
 
@@ -92,6 +103,7 @@ export const convertTablatureToFormData = (
 ): { formData: FormDataMap; formDataDuration: FormDataMap } => {
     const formData: FormDataMap = {};
     const formDataDuration: FormDataMap = {};
+    noteExtras.clear();
     let lineNumber = 1;
     let columnIndex = 1;
     tablature.forEach((step: TabNote[]) => {
@@ -104,8 +116,12 @@ export const convertTablatureToFormData = (
             const line = `line-${lineNumber}`;
             if (!('rest' in note && note.rest)) {
                 const key = `string-${note.guitarString}-${col}-${line}`;
-                const value = formatCell(note as Extract<TabNote, { guitarString: number }>);
+                const played = note as Extract<TabNote, { guitarString: number }>;
+                const value = formatCell(played);
                 formData[key] = value;
+                if (played.sustain || played.bendPoints) {
+                    noteExtras.set(key, { value, sustain: played.sustain, bendPoints: played.bendPoints });
+                }
             }
             const durationSymbol = getSymbolFromDurationValue(note.duration);
             if (durationSymbol) {

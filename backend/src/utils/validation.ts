@@ -12,7 +12,7 @@ export const BPM_MAX = 300;
 // Ok. 20 minut gęstego grania (np. 8,5-minutowy utwór w 212 BPM na samych szesnastkach to ok. 7200 kroków).
 export const MAX_STEPS = 20000;
 export const MAX_FRET = 24;
-export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n'];
+export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n', '4t', '8t', '16t'];
 export type SongTone = { type: 'clean' | 'crunch' | 'distortion'; gain: number };
 export const TONE_TYPES: SongTone['type'][] = ['clean', 'crunch', 'distortion'];
 
@@ -26,6 +26,9 @@ export const TECHNIQUES: Technique[] = [
     'vibrato',
     'mute',
     'dead',
+    'tap',
+    'harmonic',
+    'pinch',
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -72,7 +75,8 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
         const cleanStep: TabNote[] = [];
         for (const note of step) {
             if (typeof note !== 'object' || note === null) return { error: 'Nieprawidłowa nuta w tabulaturze' };
-            const { duration, rest, guitarString, guitarFret, technique, bend } = note as Record<string, unknown>;
+            const { duration, rest, guitarString, guitarFret, technique, bend, bendPoints, vibrato, sustain } =
+                note as Record<string, unknown>;
             if (typeof duration !== 'string' || !DURATIONS.includes(duration)) {
                 return { error: 'Nieprawidłowa długość nuty' };
             }
@@ -92,6 +96,31 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
                 if (technique === 'bend' || technique === 'release') {
                     clean.bend = isInt(bend, 1, 3) ? bend : 2;
                 }
+            }
+            if (vibrato === true) clean.vibrato = true;
+            if (typeof sustain === 'number' && Number.isFinite(sustain) && sustain > 0 && sustain <= 64) {
+                clean.sustain = Math.round(sustain * 100) / 100;
+            }
+            if (
+                Array.isArray(bendPoints) &&
+                bendPoints.length > 0 &&
+                bendPoints.length <= 32 &&
+                bendPoints.every(
+                    (p) =>
+                        Array.isArray(p) &&
+                        p.length === 2 &&
+                        typeof p[0] === 'number' &&
+                        typeof p[1] === 'number' &&
+                        p[0] >= 0 &&
+                        p[0] <= 1 &&
+                        p[1] >= 0 &&
+                        p[1] <= 6,
+                )
+            ) {
+                clean.bendPoints = (bendPoints as [number, number][]).map(([t, v]) => [
+                    Math.round(t * 1000) / 1000,
+                    Math.round(v * 100) / 100,
+                ]);
             }
             cleanStep.push(clean);
             notesCount++;

@@ -114,7 +114,9 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                 const column = open ? `open-${n.guitarString}` : `fret-${n.guitarFret}`;
                 const next = nextInColumn.get(column);
                 const gap = next !== undefined ? next - starts[i] : 4 * PPQ;
-                const length = Math.max(1, Math.min(duration, gap));
+                // Ogon pokazuje prawdziwe wybrzmiewanie (z importu), ale nie dalej niż do następnej nuty w tym miejscu.
+                const ring = Math.max(duration, Math.round((n.sustain ?? 0) * PPQ));
+                const length = Math.max(1, Math.min(ring, gap));
                 const sameFret = played.filter((m) => m.guitarFret === n.guitarFret && m.guitarFret !== 0);
                 const openStrings = played.filter((m) => m.guitarFret === 0 || m.technique === 'dead');
                 out.push({

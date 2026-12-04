@@ -164,7 +164,14 @@ export type NoteOptions = {
     fromFret?: number;
     // Głośność uderzenia 0–1 (różnicujemy uderzenia, żeby nie brzmiały jak z automatu).
     velocity?: number;
+    // Przebieg podciągnięcia: [część czasu dźwięku 0–1, półtony].
+    bendPoints?: [number, number][];
+    // Vibrato razem z inną techniką.
+    vibrato?: boolean;
 };
+
+// Flażolet naturalny: wysokość zależy od miejsca dotknięcia struny (węzła), a nie od progu.
+const HARMONIC_INTERVAL: Record<number, number> = { 12: 12, 24: 24, 7: 19, 19: 19, 5: 24, 4: 28, 9: 28, 16: 28, 3: 31 };
 
 export function playNote(
     stringNumber: number,
@@ -175,16 +182,23 @@ export function playNote(
 ) {
     const open = OPEN_STRING_MIDI[stringNumber];
     if (open === undefined || !fxInput) return;
-    const midi = open + fret;
+    const { technique, bend = 2 } = opts;
+    // Wysokość brzmiąca: flażolet naturalny według węzła, sztuczny (pinch) ok. oktawę i kwintę wyżej.
+    let midi = open + fret;
+    if (technique === 'harmonic') midi = open + (HARMONIC_INTERVAL[fret] ?? fret + 12);
+    if (technique === 'pinch') midi = open + fret + (open + fret + 19 <= 90 ? 19 : 12);
     const sampleMidi = nearestSample(midi);
     const variants = samples.get(sampleMidi);
     const buffer = variants?.[Math.floor(Math.random() * variants.length)];
     if (!buffer || !buffer.loaded) return;
 
     const t = time ?? now();
-    const { technique, bend = 2 } = opts;
     const legato =
-        technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
+        technique === 'hammer' ||
+        technique === 'pull' ||
+        technique === 'slideUp' ||
+        technique === 'slideDown' ||
+        technique === 'tap';
     // Przesunięcie wysokości względem próbki.
     const base = midi - sampleMidi;
 
@@ -203,6 +217,7 @@ export function playNote(
         duration = 0.035;
         level *= 0.75;
     }
+    if (technique === 'harmonic' || technique === 'pinch') level *= 0.85;
 
     const source = new ToneBufferSource(buffer);
     const gain = new Gain(0);
@@ -219,34 +234,45 @@ export function playNote(
     gain.gain.linearRampToValueAtTime(level, t + (legato ? 0.012 : 0.003));
     gain.gain.setTargetAtTime(0, t + duration, RELEASE / 4);
 
-    // Wysokość dźwięku w czasie.
-    const pr = source.playbackRate;
-    const target = rate(base);
+    // Wysokość dźwięku w czasie: punkty (czas, półtony względem docelowego dźwięku), potem ewentualne vibrato.
+    const path: [number, number][] = [[t, 0]];
     if (technique === 'slideUp' || technique === 'slideDown') {
         const from = opts.fromFret ?? (technique === 'slideUp' ? Math.max(0, fret - 2) : fret + 2);
-        pr.setValueAtTime(rate(base + from - fret), t);
-        pr.exponentialRampToValueAtTime(target, t + Math.min(0.15, duration * 0.5));
+        path[0] = [t, from - fret];
+        path.push([t + Math.min(0.15, duration * 0.5), 0]);
+    } else if (technique === 'bend' && opts.bendPoints?.length) {
+        opts.bendPoints.forEach(([part, semis]) => path.push([t + Math.max(0.005, part) * duration, semis]));
     } else if (technique === 'bend') {
         const startBend = t + Math.min(0.06, duration * 0.15);
-        pr.setValueAtTime(target, t);
-        pr.setValueAtTime(target, startBend);
-        pr.linearRampToValueAtTime(rate(base + bend), startBend + Math.min(0.25, duration * 0.45));
+        path.push([startBend, 0], [startBend + Math.min(0.25, duration * 0.45), bend]);
     } else if (technique === 'release') {
         const startRelease = t + Math.min(0.08, duration * 0.2);
-        pr.setValueAtTime(rate(base + bend), t);
-        pr.setValueAtTime(rate(base + bend), startRelease);
-        pr.linearRampToValueAtTime(target, startRelease + Math.min(0.2, duration * 0.4));
-    } else if (technique === 'vibrato') {
-        // Falowanie ±0,3 półtonu, ok. 5,5 razy na sekundę, po krótkim wejściu.
-        pr.setValueAtTime(target, t);
-        const steps = Math.min(240, Math.ceil(duration * 40));
-        for (let k = 1; k <= steps; k++) {
-            const tk = t + 0.12 + k / 40;
-            if (tk > t + duration) break;
-            pr.linearRampToValueAtTime(target * rate(0.3 * Math.sin(2 * Math.PI * 5.5 * (k / 40))), tk);
+        path[0] = [t, bend];
+        path.push([startRelease, bend], [startRelease + Math.min(0.2, duration * 0.4), 0]);
+    }
+    const withVibrato = technique === 'vibrato' || opts.vibrato;
+    const pr = source.playbackRate;
+    const semisAt = (when: number) => {
+        let v = path[0][1];
+        for (let i = 1; i < path.length; i++) {
+            const [t0, v0] = path[i - 1];
+            const [t1, v1] = path[i];
+            if (when >= t1) v = v1;
+            else if (when > t0) return v0 + ((v1 - v0) * (when - t0)) / (t1 - t0);
         }
-    } else {
-        pr.setValueAtTime(target, t);
+        return v;
+    };
+    pr.setValueAtTime(rate(base + path[0][1]), t);
+    if (withVibrato || path.length > 1) {
+        // Próbkujemy przebieg co 25 ms; vibrato ±0,3 półtonu ok. 5,5 razy na sekundę po krótkim wejściu.
+        const end = t + duration;
+        const steps = Math.min(400, Math.ceil(duration * 40));
+        for (let k = 1; k <= steps; k++) {
+            const tk = t + k / 40;
+            if (tk > end) break;
+            const vib = withVibrato && tk > t + 0.12 ? 0.3 * Math.sin(2 * Math.PI * 5.5 * (tk - t)) : 0;
+            pr.linearRampToValueAtTime(rate(base + semisAt(tk) + vib), tk);
+        }
     }
 
     const voice: Voice = { gain };

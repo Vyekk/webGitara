@@ -258,7 +258,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                             }-line-${tablatureLineIndex}`
                                         ] === '|'
                                     }
-                                    maxLength={4}
+                                    maxLength={5}
                                     data-long={
                                         (
                                             formData[

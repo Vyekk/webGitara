@@ -8,7 +8,12 @@ import { Song, TablatureActiveLineColumn, InfoMessage, Tablature } from 'types';
 import { Link } from 'react-router-dom';
 import GuitarChords from 'utils/guitarChords';
 import { ChordPosition } from 'types';
-import { convertFormDataToTablature, convertFormDataWithPositions, TabPosition } from 'utils/tablatureConverters';
+import {
+    clearNoteExtras,
+    convertFormDataToTablature,
+    convertFormDataWithPositions,
+    TabPosition,
+} from 'utils/tablatureConverters';
 import { usePlayer } from 'player/usePlayer';
 import { Context } from 'views/PlayView/PlayView';
 import { formatCell, parseCell } from 'player/music';
@@ -61,6 +66,9 @@ const TECHNIQUE_BUTTONS: { technique: Technique; bend?: number; label: string; h
     { technique: 'vibrato', label: '~', hint: 'Vibrato (wpisz 7~)' },
     { technique: 'mute', label: 'PM', hint: 'Palm mute, przytłumienie dłonią (wpisz 7m)' },
     { technique: 'dead', label: 'x', hint: 'Stłumiona struna bez wysokości (wpisz x)' },
+    { technique: 'tap', label: 'T', hint: 'Tapping prawą ręką (wpisz t7)' },
+    { technique: 'pinch', label: 'PH', hint: 'Flażolet sztuczny, pinch harmonic (wpisz 7*)' },
+    { technique: 'harmonic', label: '◇', hint: 'Flażolet naturalny, np. na 12. progu (wpisz 12<)' },
 ];
 
 const TablatureEditorView = () => {
@@ -108,6 +116,7 @@ const TablatureEditorView = () => {
             setNumberOfTablatureLines(Math.max(1, Math.ceil(result.tablature.length / 50)));
             if (!newSongTitle.trim()) setNewSongTitle(result.title.slice(0, 40));
             setNewSongBpm(result.bpm);
+            setToneState(result.tone);
             setImportedPrivate(true);
             setInfoMessage({
                 message: [
@@ -271,6 +280,7 @@ const TablatureEditorView = () => {
         setNewSongTitle('');
         setNewSongBpm(120);
         setToneState({ type: 'clean', gain: 50 });
+        clearNoteExtras();
         setFormData({});
         setFullFormData({});
         setFormDataDuration({});
@@ -623,6 +633,9 @@ const TablatureEditorView = () => {
                             <option value="𝅘𝅥𝅯">𝅘𝅥𝅯</option>
                             <option value="𝅘𝅥𝅰">𝅘𝅥𝅰</option>
                             <option value="𝅘𝅥𝅱">𝅘𝅥𝅱</option>
+                            <option value="♩³">♩³</option>
+                            <option value="♪³">♪³</option>
+                            <option value="𝅘𝅥𝅯³">𝅘𝅥𝅯³</option>
                         </select>
                         <button type="button" className={styles.tool} onClick={handleSetDuration}>
                             Ustaw
@@ -666,7 +679,8 @@ const TablatureEditorView = () => {
                     </div>
                     <p className={styles.toolHint}>
                         Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie. Techniki możesz też wpisać w komórce
-                        jak w tabach: h7, p5, /7, 7b, 7r, 7~, 7m, x.
+                        jak w tabach: h7, p5, /7, t7, 7b, 7r, 7~, 7m, 7*, 12&lt;, x. Vibrato do innej techniki: dopisz
+                        ~ na końcu, np. /7~.
                     </p>
                 </section>
 

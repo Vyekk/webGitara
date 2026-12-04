@@ -104,12 +104,21 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
                     .slice()
                     .sort((x, y) => y.guitarString - x.guitarString)
                     .forEach((n, k) =>
-                        playNote(n.guitarString, n.guitarFret, seconds, time + k * 0.007, {
-                            technique: n.technique,
-                            bend: n.bend,
-                            fromFret: before[index]?.[n.guitarString],
-                            velocity: 0.82 + Math.random() * 0.18,
-                        }),
+                        playNote(
+                            n.guitarString,
+                            n.guitarFret,
+                            // Wybrzmiewanie z pliku może być dłuższe niż krok (dźwięk trzymany pod kolejnymi).
+                            Math.max(seconds, ((n.sustain ?? 0) * 60) / bpmRef.current),
+                            time + k * 0.007,
+                            {
+                                technique: n.technique,
+                                bend: n.bend,
+                                bendPoints: n.bendPoints,
+                                vibrato: n.vibrato,
+                                fromFret: before[index]?.[n.guitarString],
+                                velocity: 0.82 + Math.random() * 0.18,
+                            },
+                        ),
                     );
                 const range = loopRef.current;
                 if (range && index === range.start) {
@@ -226,9 +235,11 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
                 await startAudio();
                 const seconds = (stepDurationQuarters(step) * 60) / bpmRef.current;
                 playableNotes(step).forEach((n) =>
-                    playNote(n.guitarString, n.guitarFret, seconds, undefined, {
+                    playNote(n.guitarString, n.guitarFret, Math.max(seconds, ((n.sustain ?? 0) * 60) / bpmRef.current), undefined, {
                         technique: n.technique,
                         bend: n.bend,
+                        bendPoints: n.bendPoints,
+                        vibrato: n.vibrato,
                         fromFret: before[target]?.[n.guitarString],
                     }),
                 );

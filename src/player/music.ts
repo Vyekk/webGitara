@@ -12,6 +12,10 @@ export const DURATION_IN_QUARTERS: Record<string, number> = {
     '16n': 0.25,
     '32n': 0.125,
     '64n': 0.0625,
+    // Triole: trzy nuty w czasie dwóch.
+    '4t': 2 / 3,
+    '8t': 1 / 3,
+    '16t': 1 / 6,
 };
 
 export const NUMBER_OF_FRETS = 24;
@@ -70,45 +74,76 @@ export const describeStep = (step: TabNote[] | undefined): string => {
 
 type PlayedNote = Extract<TabNote, { guitarString: number }>;
 
-const PREFIX: Record<string, Technique> = { h: 'hammer', p: 'pull', '/': 'slideUp', '\\': 'slideDown' };
-const SUFFIX: Record<string, Technique> = { b: 'bend', r: 'release', '~': 'vibrato', m: 'mute' };
+const PREFIX: Record<string, Technique> = { h: 'hammer', p: 'pull', '/': 'slideUp', '\\': 'slideDown', t: 'tap' };
+const SUFFIX: Record<string, Technique> = {
+    b: 'bend',
+    r: 'release',
+    '~': 'vibrato',
+    m: 'mute',
+    '*': 'pinch',
+    '<': 'harmonic',
+};
 
-// Zapis w komórce edytora, jak w tabulaturach: h7, p5, /7, \5 (przejście z poprzedniej nuty),
-// 7b (podciągnięcie o cały ton; 7b1 pół tonu, 7b3 półtora), 7r (puszczenie), 7~, 7m (palm mute), x.
-export const CELL_PATTERN = /^([hp/\\])?(\d{1,2})?(b[123]?|r[123]?|~|m)?$|^x$/;
+// Zapis w komórce edytora, jak w tabulaturach: h7, p5, /7, \5 (przejście z poprzedniej nuty), t7 (tapping),
+// 7b (podciągnięcie o cały ton; 7b1 pół tonu, 7b3 półtora), 7r (puszczenie), 7~ (vibrato), 7m (palm mute),
+// 7* (flażolet sztuczny, pinch harmonic), 12< (flażolet naturalny), x (stłumiona struna).
+// Na końcu można dopisać ~, żeby dodać vibrato do innej techniki: /7~, 7b~.
+export const CELL_PATTERN = /^([hp/\\t])?(\d{1,2})?(b[123]?|r[123]?|~|m|\*|<)?(~)?$|^x$/;
 
-export const parseCell = (value: string | undefined): { fret: number; technique?: Technique; bend?: number } | null => {
+export type CellNote = { fret: number; technique?: Technique; bend?: number; vibrato?: boolean };
+
+export const parseCell = (value: string | undefined): CellNote | null => {
     if (!value) return null;
     const v = value.trim().toLowerCase();
     if (v === 'x') return { fret: 0, technique: 'dead' };
-    const m = v.match(/^([hp/\\])?(\d{1,2})(b[123]?|r[123]?|~|m)?$/);
+    const m = v.match(/^([hp/\\t])?(\d{1,2})(b[123]?|r[123]?|~|m|\*|<)?(~)?$/);
     if (!m) return null;
     const fret = Number(m[2]);
     if (fret > NUMBER_OF_FRETS) return null;
-    if (m[1]) return { fret, technique: PREFIX[m[1]] };
+    const out: CellNote = { fret };
+    if (m[1]) out.technique = PREFIX[m[1]];
     if (m[3]) {
         const technique = SUFFIX[m[3][0]];
-        const bend = technique === 'bend' || technique === 'release' ? Number(m[3][1] || 2) : undefined;
-        return bend ? { fret, technique, bend } : { fret, technique };
+        if (out.technique && technique === 'vibrato') out.vibrato = true;
+        else if (!out.technique) out.technique = technique;
+        if (technique === 'bend' || technique === 'release') out.bend = Number(m[3][1] || 2);
     }
-    return { fret };
+    if (m[4]) {
+        if (out.technique && out.technique !== 'vibrato') out.vibrato = true;
+        else out.technique = 'vibrato';
+    }
+    return out;
 };
 
-export const formatCell = (n: { guitarFret: number; technique?: Technique; bend?: number }): string => {
+export const formatCell = (n: {
+    guitarFret: number;
+    technique?: Technique;
+    bend?: number;
+    vibrato?: boolean;
+}): string => {
     const t = n.technique;
     if (t === 'dead') return 'x';
+    const extra = n.vibrato && t !== 'vibrato' ? '~' : '';
     const prefix = Object.keys(PREFIX).find((k) => PREFIX[k] === t);
-    if (prefix) return `${prefix}${n.guitarFret}`;
+    if (prefix) return `${prefix}${n.guitarFret}${extra}`;
     const suffix = Object.keys(SUFFIX).find((k) => SUFFIX[k] === t);
-    if (!suffix) return String(n.guitarFret);
+    if (!suffix) return `${n.guitarFret}${extra}`;
     const amount = (t === 'bend' || t === 'release') && n.bend && n.bend !== 2 ? n.bend : '';
-    return `${n.guitarFret}${suffix}${amount}`;
+    return `${n.guitarFret}${suffix}${amount}${extra}`;
 };
 
 const BEND_TEXT: Record<number, string> = { 1: '½', 2: '1', 3: '1½' };
 
 // Krótki znaczek techniki na gryfie, w pasie nut i w tabulaturze.
 export const techniqueMark = (n: PlayedNote): string => {
+    const vib = n.vibrato && n.technique !== 'vibrato' ? '~' : '';
+    return baseMark(n) + vib;
+};
+
+// Podciągnięcie z puszczeniem: w przebiegu z pliku wysokość po szczycie spada.
+const bendReleases = (n: PlayedNote) => Boolean(n.bendPoints?.some(([, v], i, a) => i > 0 && v < a[i - 1][1]));
+
+const baseMark = (n: PlayedNote): string => {
     switch (n.technique) {
         case 'hammer':
             return 'h';
@@ -119,7 +154,13 @@ export const techniqueMark = (n: PlayedNote): string => {
         case 'slideDown':
             return '\\';
         case 'bend':
-            return `↑${BEND_TEXT[n.bend ?? 2]}`;
+            return `${bendReleases(n) ? '↑↓' : '↑'}${BEND_TEXT[n.bend ?? 2]}`;
+        case 'tap':
+            return 'T';
+        case 'pinch':
+            return 'PH';
+        case 'harmonic':
+            return '◇';
         case 'release':
             return `↓${BEND_TEXT[n.bend ?? 2]}`;
         case 'vibrato':
@@ -137,6 +178,12 @@ const BEND_WORDS: Record<number, string> = { 1: 'pół tonu', 2: 'cały ton', 3:
 
 // Pełna nazwa techniki do opisów („teraz: …”) i czytników ekranu.
 export const techniqueName = (n: PlayedNote): string => {
+    const base = baseName(n);
+    if (n.vibrato && n.technique !== 'vibrato') return base ? `${base} z vibrato` : 'vibrato';
+    return base;
+};
+
+const baseName = (n: PlayedNote): string => {
     switch (n.technique) {
         case 'hammer':
             return 'hammer-on';
@@ -146,7 +193,13 @@ export const techniqueName = (n: PlayedNote): string => {
         case 'slideDown':
             return 'slide';
         case 'bend':
-            return `podciągnij o ${BEND_WORDS[n.bend ?? 2]}`;
+            return `podciągnij o ${BEND_WORDS[n.bend ?? 2]}${bendReleases(n) ? ' i puść' : ''}`;
+        case 'tap':
+            return 'tapping';
+        case 'pinch':
+            return 'flażolet sztuczny (pinch harmonic)';
+        case 'harmonic':
+            return 'flażolet naturalny';
         case 'release':
             return `puść podciągnięcie (${BEND_WORDS[n.bend ?? 2]})`;
         case 'vibrato':
