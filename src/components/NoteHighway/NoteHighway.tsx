@@ -7,7 +7,7 @@ import styles from './NoteHighway.module.scss';
 
 // Ile sekund do przodu widać w pasie. Stały czas (a nie stała liczba taktów) sprawia,
 // że przy szybkich utworach nuty są dalej od siebie i się nie nakładają.
-const WINDOW_SECONDS = 2.5;
+const WINDOW_SECONDS = 1.8;
 
 interface NoteHighwayProps {
     steps: Tablature;
@@ -174,14 +174,15 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     node.style.transform = `translateY(${-(start - now) * scale}px)`;
                     if (node.dataset.gap) {
                         // Kostka: stała wysokość, niższa tylko wtedy, gdy następna nuta w tym miejscu jest blisko.
-                        const max = node.dataset.open ? 6 : 14;
-                        const h = Math.max(3, Math.min(max, Number(node.dataset.gap) * scale - 2));
+                        const max = node.dataset.open ? 6 : 16;
+                        const min = node.dataset.open ? 3 : 10;
+                        const h = Math.max(min, Math.min(max, Number(node.dataset.gap) * scale - 3));
                         node.style.height = `${h}px`;
-                        node.dataset.small = h < 12 ? '1' : '';
+                        node.dataset.small = h < 14 ? '1' : '';
                     }
                     if (node.dataset.tail) {
                         // Ogon dłuższego dźwięku nad kostką.
-                        const h = Number(node.dataset.tail) * scale - 16;
+                        const h = Number(node.dataset.tail) * scale - 18;
                         node.style.height = `${Math.max(0, h)}px`;
                         node.style.display = h > 6 ? '' : 'none';
                     }
@@ -198,8 +199,8 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     svg.querySelectorAll<SVGPathElement>('path[data-from]').forEach((path) => {
                         const x1 = centerX(Number(path.dataset.fromFret));
                         const x2 = centerX(Number(path.dataset.toFret));
-                        const y1 = height - (Number(path.dataset.from) - now) * scale - 7;
-                        const y2 = height - (Number(path.dataset.to) - now) * scale - 7;
+                        const y1 = height - (Number(path.dataset.from) - now) * scale - 8;
+                        const y2 = height - (Number(path.dataset.to) - now) * scale - 8;
                         const mid = (y1 + y2) / 2;
                         path.setAttribute('d', `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`);
                         path.style.opacity = Number(path.dataset.to) <= now ? '0' : '1';

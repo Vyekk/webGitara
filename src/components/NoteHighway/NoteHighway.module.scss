@@ -3,7 +3,7 @@
     position: relative;
     display: grid;
     grid-template-rows: 100%;
-    height: 220px;
+    height: 260px;
     overflow: hidden;
     background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.03) 100%);
     border-bottom: 3px solid var(--brand);
@@ -68,12 +68,12 @@
     z-index: 2;
     width: calc((100% - 6px) / var(--count));
     margin-left: calc(3px + (100% - 6px) / var(--count) * var(--index));
-    height: 14px;
+    height: 16px;
     border-radius: 5px;
     background: var(--color);
     box-shadow: 0 0 6px color-mix(in srgb, var(--color) 35%, transparent);
     color: #07080c;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     line-height: 1;
     display: flex;
@@ -84,12 +84,10 @@
     will-change: transform;
     transition: opacity 0.15s ease-out;
 
+    // Gęste nuty: niższa kostka i mniejsza czcionka, ale numer progu zostaje.
     &[data-small='1'] {
-        border-radius: 2px;
-
-        .text {
-            display: none;
-        }
+        border-radius: 3px;
+        font-size: 8px;
     }
 }
 
@@ -101,7 +99,7 @@
     position: relative;
     z-index: 1;
     width: 4px;
-    margin-bottom: 15px;
+    margin-bottom: 17px;
     border-radius: 2px;
     background: color-mix(in srgb, var(--color) 45%, transparent);
     will-change: transform;
