@@ -38,6 +38,8 @@ type HighwayNote = {
     label: string;
     index: number;
     count: number;
+    // Pusta struna: zakres progów, w którym jest teraz ręka (linia nie idzie przez cały gryf).
+    zone: [number, number];
 };
 
 type Connector = {
@@ -69,6 +71,22 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
             return before;
         });
     }, [steps, starts]);
+
+    // Obszar ręki wokół kroku: progi grane w pobliżu (do ok. 8 kroków w każdą stronę).
+    const handZone = (i: number): [number, number] => {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let j = Math.max(0, i - 8); j <= Math.min(steps.length - 1, i + 8); j++) {
+            playableNotes(steps[j]).forEach((n) => {
+                if (n.guitarFret > 0 && n.technique !== 'dead') {
+                    lo = Math.min(lo, n.guitarFret);
+                    hi = Math.max(hi, n.guitarFret);
+                }
+            });
+        }
+        if (!Number.isFinite(lo)) return [1, 5];
+        return [Math.max(1, lo - 1), Math.min(24, Math.max(hi + 1, lo + 3))];
+    };
 
     const { notes, connectors } = useMemo(() => {
         const label = (string: number, fret: number) =>
@@ -107,6 +125,7 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     label: open ? '' : label(n.guitarString, n.guitarFret),
                     index: open ? openStrings.indexOf(n) : sameFret.indexOf(n),
                     count: open ? openStrings.length : Math.max(1, sameFret.length),
+                    zone: open ? handZone(i) : [n.guitarFret, n.guitarFret],
                 });
                 const isSlide = n.technique === 'slideUp' || n.technique === 'slideDown';
                 if (isSlide || n.technique === 'hammer' || n.technique === 'pull') {
@@ -231,7 +250,13 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                         data-gap={n.gap}
                         data-open="1"
                         className={`${styles.openNote} ${n.cross ? styles.crossed : ''}`}
-                        style={{ '--color': stringColor(n.string), '--index': n.index } as CSSProperties}
+                        style={
+                            {
+                                gridColumn: `${n.zone[0] + 2} / ${n.zone[1] + 3}`,
+                                '--color': stringColor(n.string),
+                                '--index': n.index,
+                            } as CSSProperties
+                        }
                     >
                         {n.cross &&
                             [0, 1, 2, 3].map((k) => (

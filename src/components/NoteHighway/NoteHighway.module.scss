@@ -3,10 +3,14 @@
     position: relative;
     display: grid;
     grid-template-rows: 100%;
-    height: 180px;
+    height: 220px;
     overflow: hidden;
     background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.03) 100%);
     border-bottom: 3px solid var(--brand);
+    // Perspektywa jak w Rocksmicie: pas pochylony w głąb, dolna krawędź (chwila uderzenia)
+    // zostaje dokładnie nad gryfem, więc nuty dalej trafiają w swoje progi.
+    transform: perspective(700px) rotateX(32deg);
+    transform-origin: 50% 100%;
 }
 
 .lane {
@@ -107,8 +111,8 @@
 // Pusta struna: cienka linia przez całą szerokość pasa, jak w Rocksmicie.
 // Kilka pustych strun naraz układa się jedna nad drugą.
 .openNote {
+    justify-self: stretch;
     grid-row: 1;
-    grid-column: 2 / -1;
     align-self: end;
     position: relative;
     z-index: 1;
