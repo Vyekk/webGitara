@@ -1,0 +1,141 @@
+// Pas ma tę samą siatkę kolumn co gryf pod nim (kolumna 1 to nazwy strun, 2 to próg zerowy).
+.highway {
+    position: relative;
+    display: grid;
+    grid-template-rows: 100%;
+    height: 260px;
+    overflow: hidden;
+    background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.03) 100%);
+    border-bottom: 3px solid var(--brand);
+    // Perspektywa jak w Rocksmicie: pas pochylony w głąb, dolna krawędź (chwila uderzenia)
+    // zostaje dokładnie nad gryfem, więc nuty dalej trafiają w swoje progi.
+    transform: perspective(1000px) rotateX(20deg);
+    transform-origin: 50% 100%;
+}
+
+.lane {
+    grid-row: 1;
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.beat {
+    grid-row: 1;
+    grid-column: 2 / -1;
+    align-self: end;
+    height: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    will-change: transform;
+}
+
+// Ścieżki slide'ów między nutami.
+.paths {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 0;
+
+    path {
+        fill: none;
+        stroke-linecap: round;
+        transition: opacity 0.15s ease-out;
+    }
+}
+
+.slidePath {
+    stroke-width: 3px;
+    opacity: 0.55;
+}
+
+// Nuta na progu: mała kostka w chwili uderzenia (stała wysokość, niższa tylko przy gęstych nutach).
+.note {
+    grid-row: 1;
+    align-self: end;
+    justify-self: start;
+    position: relative;
+    z-index: 2;
+    width: calc((100% - 6px) / var(--count));
+    margin-left: calc(3px + (100% - 6px) / var(--count) * var(--index));
+    height: 16px;
+    border-radius: 5px;
+    background: var(--color);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--color) 35%, transparent);
+    color: #07080c;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+    will-change: transform;
+    transition: opacity 0.15s ease-out;
+
+    // Gęste nuty: niższa kostka i mniejsza czcionka, ale numer progu zostaje.
+    &[data-small='1'] {
+        border-radius: 3px;
+        font-size: 8px;
+    }
+}
+
+// Ogon dłuższego dźwięku: cienki, półprzezroczysty pasek nad kostką.
+.tail {
+    grid-row: 1;
+    align-self: end;
+    justify-self: center;
+    position: relative;
+    z-index: 1;
+    width: 4px;
+    margin-bottom: 17px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--color) 45%, transparent);
+    will-change: transform;
+    transition: opacity 0.15s ease-out;
+}
+
+// Pusta struna: cienka linia przez całą szerokość pasa, jak w Rocksmicie.
+// Kilka pustych strun naraz układa się jedna nad drugą.
+.openNote {
+    justify-self: stretch;
+    grid-row: 1;
+    align-self: end;
+    position: relative;
+    z-index: 1;
+    height: 6px;
+    margin: 0 4px calc(var(--index) * 8px);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color) 60%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    color: #f4f4f6;
+    will-change: transform;
+    transition: opacity 0.15s ease-out;
+}
+
+// Palm mute i stłumiona struna: kilka małych znaków ✕ wzdłuż linii.
+.cross {
+    font-style: normal;
+    font-size: 9px;
+    line-height: 1;
+    text-shadow: 0 0 2px #000;
+}
+
+.openNote[data-small='1'] .cross {
+    display: none;
+}
+
+.crossed {
+    background: color-mix(in srgb, var(--color) 45%, transparent);
+}
+
+// Znaczek techniki na kapsule.
+.mark {
+    margin-left: 2px;
+    font-style: normal;
+    font-size: 9px;
+    opacity: 0.8;
+}

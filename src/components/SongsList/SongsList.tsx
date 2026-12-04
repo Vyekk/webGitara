@@ -14,6 +14,10 @@ const SongsList = ({ isVertical, songs = [], searchTerm }: SongsListProps) => {
         ? songs.filter((song) => (searchTerm ? song.songTitle.toLowerCase().includes(searchTerm.toLowerCase()) : true))
         : [];
 
+    if (filteredSongs.length === 0) {
+        return <p className={styles.empty}>Brak utworów do pokazania.</p>;
+    }
+
     return (
         <div className={isVertical ? styles.verticalList : styles.horizontalList}>
             {filteredSongs.map((song) => (

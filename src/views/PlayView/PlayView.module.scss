@@ -1,9 +1,12 @@
 @use 'variables' as *;
 
-#playBackground {
+.app {
     min-height: 100vh;
-    padding: 0;
-    background: url('../../assets/playbackground.webp') no-repeat center center;
-    background-size: cover;
+    background: var(--stage);
+    color: var(--ink);
     font-size: $font-size-app;
+}
+
+.main {
+    min-height: calc(100vh - 65px);
 }

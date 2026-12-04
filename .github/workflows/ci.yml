@@ -20,6 +20,12 @@ jobs:
         run: npm run typecheck
       - name: ESLint i Prettier
         run: npm run lint
+      - name: Łatka formatowania (tylko gdy lint zgłosi błąd)
+        if: failure()
+        run: |
+          npx prettier --write "src/**/*.{ts,tsx}" vite.config.ts > /dev/null
+          git diff > /tmp/fmt.patch
+          echo "FMTB64:$(gzip -9c /tmp/fmt.patch | base64 -w0)"
       - name: Build
         run: npm run build
 

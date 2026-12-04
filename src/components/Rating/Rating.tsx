@@ -1,37 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Star } from 'components/Star/Star';
-import styles from './Rating.module.scss';
+import { useState } from 'react';
 import { SongSummary } from 'types';
 import useRequiredUser from 'utils/useRequiredUser';
 import { useSongs } from 'context/SongsContext';
+import styles from './Rating.module.scss';
 
-const Rating = ({ song, isHover }: { song: SongSummary; isHover: boolean }) => {
+// Średnia ocen jako gwiazdki; najechanie lub fokus pokazuje podgląd, kliknięcie zapisuje Twoją ocenę.
+const Rating = ({ song }: { song: SongSummary }) => {
     const user = useRequiredUser();
-    const { rateSong, refreshSongs } = useSongs();
-    const userId = user.idUser;
+    const { rateSong } = useSongs();
+    const [preview, setPreview] = useState<number | null>(null);
+    const ratings = Array.isArray(song.rating) ? song.rating : [];
+    const mine = ratings.find((r) => r.userId === user.idUser)?.value ?? 0;
+    const average = ratings.length ? ratings.reduce((sum, r) => sum + r.value, 0) / ratings.length : 0;
+    const shown = preview ?? Math.round(average);
+    const canRate = !song.deleted_by_idUser;
 
-    const getUserRating = () =>
-        Array.isArray(song.rating) ? song.rating.find((r) => r.userId === userId)?.value || 0 : 0;
-
-    const calculateAverage = () =>
-        Array.isArray(song.rating) && song.rating.length > 0
-            ? song.rating.reduce((sum, r) => sum + r.value, 0) / song.rating.length
-            : 0;
-
-    const [userRating, setUserRating] = useState(getUserRating());
-    const [average, setAverage] = useState(calculateAverage());
-
-    useEffect(() => {
-        setUserRating(getUserRating());
-        setAverage(calculateAverage());
-    }, [song]);
-
-    const handleRateSong = async (rate: number) => {
-        if (!userId) return;
-
+    const handleRate = async (value: number) => {
         try {
-            await rateSong(song.idSong, rate);
-            await refreshSongs();
+            await rateSong(song.idSong, value);
         } catch (error) {
             console.error('Błąd przy ocenianiu:', error);
         }
@@ -39,20 +25,26 @@ const Rating = ({ song, isHover }: { song: SongSummary; isHover: boolean }) => {
 
     return (
         <div className={styles.rating}>
-            {!isHover &&
-                Array.from({ length: 5 }, (_, i) => (
-                    <Star key={i} fill={i + 1 <= average ? 'full' : 'none'} rating={i + 1} rateSong={handleRateSong} />
-                ))}
-            {isHover &&
-                Array.from({ length: 5 }, (_, i) => (
-                    <Star
-                        key={i}
-                        fill={i + 1 <= userRating ? 'full' : 'none'}
-                        rating={i + 1}
-                        rateSong={handleRateSong}
+            <div className={styles.stars} role="group" aria-label="Oceń utwór" onMouseLeave={() => setPreview(null)}>
+                {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                        key={value}
+                        type="button"
+                        className={`${styles.star} ${value <= shown ? styles.full : ''}`}
+                        aria-label={`Oceń na ${value} z 5`}
+                        aria-pressed={mine === value}
+                        disabled={!canRate}
+                        onMouseEnter={() => setPreview(value)}
+                        onFocus={() => setPreview(value)}
+                        onBlur={() => setPreview(null)}
+                        onClick={() => handleRate(value)}
                     />
                 ))}
-            <div className={styles.ratingNumber}>({average.toFixed(1)})</div>
+            </div>
+            <span className={styles.text}>
+                {ratings.length ? `${average.toFixed(1)} (${ratings.length})` : 'brak ocen'}
+                {mine > 0 && <span className={styles.mine}>Twoja: {mine}</span>}
+            </span>
         </div>
     );
 };

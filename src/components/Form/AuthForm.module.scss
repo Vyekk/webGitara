@@ -1,71 +1,123 @@
 @use 'variables' as *;
 
+.wrapper {
+    width: 100%;
+    max-width: 400px;
+}
+
+.lead {
+    color: var(--ink-muted);
+    margin-bottom: 24px;
+}
+
 .form {
-    margin-top: 20px;
-}
-.agreement:last-child {
-    margin-top: 10px;
-}
-.agreement {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    a {
-        color: $primary-color;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: $radius-pill;
+    background: var(--surface);
+    border: 1px solid #1e2230;
+}
+
+.switchButton,
+.switchActive {
+    height: 40px;
+    border: 0;
+    border-radius: $radius-pill;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.switchButton {
+    background: transparent;
+    color: var(--ink-muted);
+
+    &:hover {
+        color: var(--ink);
     }
 }
 
-.agreement input[type="checkbox"] {
-    margin: 4px 0 0;
-}
-
-.agreement label {
-    display: inline;
+.switchActive {
+    background: var(--spotlight);
+    color: var(--ink);
 }
 
 .inputWrapper {
     display: flex;
-    flex-wrap: wrap;
     flex-direction: column;
-    justify-content: space-between;
 }
-.loginPasswordWrapper input{
-    width: 100%;
-}
+
 .loginPasswordWrapper {
     display: flex;
-    flex-basis: 30%;
     flex-direction: column;
-    margin: 10px 0 0;
 }
+
 .approvalWrapper {
-    font-size: 0.7em;
-    width: 100%;
-    margin: 20px 0;
-}
-.labelRadio {
-    font-size: 0.7em;
-}
-.radioWrapper {
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+}
+
+.agreement {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    input[type='checkbox'] {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        accent-color: var(--brand);
+    }
+
+    a {
+        color: var(--brand-soft);
+    }
+}
+
+.submit {
+    width: 100%;
+    min-height: 50px;
 }
 
 .info {
-    margin-bottom: 10px;
-}
-
-.wrapper {
-    max-width: 300px;
+    padding: 12px 14px;
+    border-radius: $radius-sm;
+    background: rgba(61, 220, 132, 0.1);
+    color: #b9f3d2;
+    line-height: 1.5;
 }
 
 .error {
-    color: red;
-    font-size: 0.8em;
-    margin: 5px 0;
+    padding: 12px 14px;
+    border-radius: $radius-sm;
+    background: rgba(234, 37, 11, 0.12);
+    color: #ffb4a8;
+    line-height: 1.5;
+}
+
+.resetPasswordLinkWrapper {
+    text-align: center;
 }
 
 .resetPasswordLink {
-    color: $primary-color;
+    color: var(--brand-soft);
+    font-weight: 600;
     text-decoration: none;
-    font-size: 0.8em;
+
+    &:hover {
+        color: var(--ink);
+    }
 }

@@ -13,7 +13,7 @@ export default defineConfig({
     resolve: {
         // Importy względem src (np. 'components/Button/Button'), tak jak przy baseUrl w tsconfig.
         alias: [
-            { find: /^(components|views|utils|services|context|hooks|assets)\//, replacement: `${src}/$1/` },
+            { find: /^(components|views|utils|services|context|hooks|assets|player)\//, replacement: `${src}/$1/` },
             { find: /^(config|types)$/, replacement: `${src}/$1` },
             { find: /^index\.scss$/, replacement: `${src}/index.scss` },
         ],
@@ -28,6 +28,9 @@ export default defineConfig({
         port: 3000,
         host: true,
         proxy: { '/api': apiProxyTarget },
+        // W Dockerze na Windowsie zmiany plików nie docierają do kontenera jako zdarzenia,
+        // więc sprawdzamy je cyklicznie (włączane zmienną WATCH_POLLING w docker-compose).
+        watch: process.env.WATCH_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
     },
     preview: { port: 3000 },
     build: { outDir: 'build' },

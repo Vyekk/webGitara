@@ -1,4 +1,4 @@
-import { Tablature, TabNote } from '../types/types';
+import { Tablature, TabNote, Technique } from '../types/types';
 
 export const USERNAME_MIN = 4;
 export const USERNAME_MAX = 32; // users.username varchar(32)
@@ -9,9 +9,27 @@ export const TITLE_MAX = 40; // songs.title varchar(40)
 export const COMMENT_MAX = 100; // comments.content varchar(100)
 export const BPM_MIN = 30;
 export const BPM_MAX = 300;
-export const MAX_STEPS = 2000;
+// Ok. 20 minut gęstego grania (np. 8,5-minutowy utwór w 212 BPM na samych szesnastkach to ok. 7200 kroków).
+export const MAX_STEPS = 20000;
 export const MAX_FRET = 24;
-export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n'];
+export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n', '4t', '8t', '16t'];
+export type SongTone = { type: 'clean' | 'crunch' | 'distortion'; gain: number };
+export const TONE_TYPES: SongTone['type'][] = ['clean', 'crunch', 'distortion'];
+
+export const TECHNIQUES: Technique[] = [
+    'hammer',
+    'pull',
+    'slideUp',
+    'slideDown',
+    'bend',
+    'release',
+    'vibrato',
+    'mute',
+    'dead',
+    'tap',
+    'harmonic',
+    'pinch',
+];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[\p{L}\p{N}_.-]+$/u;
@@ -57,7 +75,8 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
         const cleanStep: TabNote[] = [];
         for (const note of step) {
             if (typeof note !== 'object' || note === null) return { error: 'Nieprawidłowa nuta w tabulaturze' };
-            const { duration, rest, guitarString, guitarFret } = note as Record<string, unknown>;
+            const { duration, rest, guitarString, guitarFret, technique, bend, bendPoints, vibrato, sustain } =
+                note as Record<string, unknown>;
             if (typeof duration !== 'string' || !DURATIONS.includes(duration)) {
                 return { error: 'Nieprawidłowa długość nuty' };
             }
@@ -68,7 +87,42 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
             if (!isInt(guitarString, 1, 6) || !isInt(guitarFret, 0, MAX_FRET)) {
                 return { error: 'Nieprawidłowa struna albo próg w tabulaturze' };
             }
-            cleanStep.push({ duration, guitarString, guitarFret });
+            const clean: Extract<TabNote, { guitarString: number }> = { duration, guitarString, guitarFret };
+            if (technique !== undefined && technique !== null) {
+                if (typeof technique !== 'string' || !TECHNIQUES.includes(technique as Technique)) {
+                    return { error: 'Nieznana technika gry w tabulaturze' };
+                }
+                clean.technique = technique as Technique;
+                if (technique === 'bend' || technique === 'release') {
+                    clean.bend = isInt(bend, 1, 3) ? bend : 2;
+                }
+            }
+            if (vibrato === true) clean.vibrato = true;
+            if (typeof sustain === 'number' && Number.isFinite(sustain) && sustain > 0 && sustain <= 64) {
+                clean.sustain = Math.round(sustain * 100) / 100;
+            }
+            if (
+                Array.isArray(bendPoints) &&
+                bendPoints.length > 0 &&
+                bendPoints.length <= 32 &&
+                bendPoints.every(
+                    (p) =>
+                        Array.isArray(p) &&
+                        p.length === 2 &&
+                        typeof p[0] === 'number' &&
+                        typeof p[1] === 'number' &&
+                        p[0] >= 0 &&
+                        p[0] <= 1 &&
+                        p[1] >= 0 &&
+                        p[1] <= 6,
+                )
+            ) {
+                clean.bendPoints = (bendPoints as [number, number][]).map(([t, v]) => [
+                    Math.round(t * 1000) / 1000,
+                    Math.round(v * 100) / 100,
+                ]);
+            }
+            cleanStep.push(clean);
             notesCount++;
         }
         tablature.push(cleanStep);
@@ -79,7 +133,7 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
 
 export const parseSongInput = (
     body: Record<string, unknown>,
-): { song?: { title: string; bpm: number; tablature: Tablature }; error?: string } => {
+): { song?: { title: string; bpm: number; tablature: Tablature; tone: SongTone }; error?: string } => {
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     if (!title) return { error: 'Podaj tytuł utworu' };
     if (title.length > TITLE_MAX) return { error: `Tytuł może mieć najwyżej ${TITLE_MAX} znaków` };
@@ -90,5 +144,10 @@ export const parseSongInput = (
     const { tablature, error } = parseTablature(body.tablature);
     if (error || !tablature) return { error: error || 'Nieprawidłowa tabulatura' };
 
-    return { song: { title, bpm, tablature } };
+    // Brzmienie gitary (czyste / crunch / przester) i siła przesteru 0–100; brak = czyste.
+    const rawTone = (body.tone ?? {}) as Record<string, unknown>;
+    const type = TONE_TYPES.includes(rawTone.type as SongTone['type']) ? (rawTone.type as SongTone['type']) : 'clean';
+    const gain = isInt(rawTone.gain, 0, 100) ? rawTone.gain : 50;
+
+    return { song: { title, bpm, tablature, tone: { type, gain } } };
 };

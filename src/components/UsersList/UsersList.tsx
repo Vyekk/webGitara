@@ -20,15 +20,22 @@ const UsersList = ({ users, searchingTerm = '', setSelectedUser }: UsersListProp
         <div className={styles.listOfUsers}>
             <ul>
                 {filteredUsers.map((u) => (
-                    <li
-                        key={u.idUser}
-                        className={`${activeUser && activeUser.idUser === u.idUser ? styles.active : ''}`}
-                        onClick={() => handleUserClick(u)}
-                    >
-                        <span className={styles.userName}>{u.username}</span>
+                    <li key={u.idUser}>
+                        <button
+                            type="button"
+                            className={activeUser?.idUser === u.idUser ? styles.active : styles.item}
+                            aria-pressed={activeUser?.idUser === u.idUser}
+                            onClick={() => handleUserClick(u)}
+                        >
+                            <span className={styles.avatar} aria-hidden="true">
+                                {u.username.slice(0, 1).toUpperCase()}
+                            </span>
+                            {u.username}
+                        </button>
                     </li>
                 ))}
             </ul>
+            {filteredUsers.length === 0 && <p className={styles.empty}>Nikogo nie znaleziono.</p>}
         </div>
     );
 };

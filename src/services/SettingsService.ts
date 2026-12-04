@@ -1,12 +1,21 @@
-import { STORAGE_KEYS } from './StorageService';
+const THIN_ON_TOP_KEY = 'webgitara:thin-string-on-top';
 
 export class SettingsService {
-    loadIsFretboardReversed(): boolean {
-        const raw = localStorage.getItem(STORAGE_KEYS.IS_FRETBOARD_REVERSED);
-        return raw === 'true';
+    // Układ strun w całej aplikacji (gryf, tabulatura, edytor).
+    // true = cienka struna e na górze, jak w klasycznej tabulaturze (domyślnie).
+    loadThinStringOnTop(): boolean {
+        try {
+            return localStorage.getItem(THIN_ON_TOP_KEY) !== 'false';
+        } catch {
+            return true;
+        }
     }
 
-    saveIsFretboardReversed(value: boolean): void {
-        localStorage.setItem(STORAGE_KEYS.IS_FRETBOARD_REVERSED, value.toString());
+    saveThinStringOnTop(value: boolean): void {
+        try {
+            localStorage.setItem(THIN_ON_TOP_KEY, String(value));
+        } catch {
+            // brak dostępu do localStorage: ustawienie działa do odświeżenia strony
+        }
     }
 }

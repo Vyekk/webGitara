@@ -1,26 +1,60 @@
 @use 'variables' as *;
+
 .listOfUsers {
-    background-color: #000b1c;
-    width: 100%;
-    height: 300px;
-    overflow-y: scroll;
+    margin-top: 8px;
+    max-height: 420px;
+    overflow-y: auto;
+
     ul {
         list-style: none;
-        padding: 0;
         margin: 0;
-        li {
-            padding: 10px;
-            cursor: pointer;
-            &:hover {
-                background-color: $primary-color;
-            }
-            &.selected {
-                background-color: $primary-color;
-                color: #ffffff;
-            }
-        }
-        .active {
-            background-color: $primary-color;
-        }
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
     }
+}
+
+.item,
+.active {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: $radius-sm;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.item:hover {
+    background: #1a1d28;
+}
+
+.active {
+    background: var(--spotlight);
+    box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.avatar {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1c2030;
+    font-weight: 800;
+}
+
+.empty {
+    color: var(--ink-muted);
+    padding: 8px 2px;
 }

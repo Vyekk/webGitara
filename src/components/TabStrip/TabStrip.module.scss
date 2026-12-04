@@ -1,0 +1,88 @@
+.wrapper {
+    display: flex;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    overflow: hidden;
+}
+
+.names {
+    display: grid;
+    grid-template-rows: repeat(6, 22px);
+    padding: 10px 6px 10px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-subtle);
+    align-items: center;
+    border-right: 1px solid var(--line);
+}
+
+.scroller {
+    position: relative;
+    display: flex;
+    overflow-x: auto;
+    padding: 10px 40% 10px 8px;
+    // Linie strun jako tło przewijane razem z treścią, więc ciągną się przez całą tabulaturę.
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 10.5px,
+        var(--line) 10.5px 11.5px,
+        transparent 11.5px 22px
+    );
+    background-size: 100% 132px;
+    background-position: 0 10px;
+    background-repeat: repeat-x;
+    background-attachment: local;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+.column {
+    position: relative;
+    display: grid;
+    grid-template-rows: repeat(6, 22px);
+    min-width: 30px;
+    padding: 0 2px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    flex-shrink: 0;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.04);
+    }
+}
+
+.slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    padding: 0 2px;
+    position: relative;
+    z-index: 1;
+
+    &:not(:empty) {
+        background: var(--surface);
+        border-radius: 4px;
+    }
+}
+
+.inLoop {
+    background: rgba(234, 37, 11, 0.12);
+    border-radius: 0;
+}
+
+.current {
+    background: var(--surface-raised);
+    box-shadow: inset 0 0 0 2px var(--ink);
+
+    .slot:not(:empty) {
+        background: var(--surface-raised);
+    }
+}

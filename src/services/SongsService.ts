@@ -2,6 +2,13 @@ import { Song, SongSummary, Comment } from 'types';
 import axios from 'axios';
 import API_URL from 'config';
 
+// Komunikat błędu z serwera (pole „error”), w przeciwnym razie ogólny.
+const serverError = (error: unknown, fallback: string): Error => {
+    const data = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const message = typeof data === 'string' ? data : data?.error;
+    return new Error(message || fallback);
+};
+
 export class SongsService {
     async getSongById(idSong: string): Promise<Song | null> {
         try {
@@ -33,12 +40,15 @@ export class SongsService {
         }
     }
 
-    async addSong(newSong: any): Promise<void> {
+    // Zwraca id nowego utworu.
+    async addSong(newSong: any): Promise<string> {
         try {
-            await axios.post(`${API_URL}/api/songs`, newSong, { withCredentials: true });
+            const response = await axios.post<{ idSong: string }>(`${API_URL}/api/songs`, newSong, {
+                withCredentials: true,
+            });
+            return response.data.idSong;
         } catch (error) {
-            console.error('Błąd podczas dodawania piosenki:', error);
-            throw error;
+            throw serverError(error, 'Nie udało się zapisać utworu.');
         }
     }
 
@@ -46,8 +56,7 @@ export class SongsService {
         try {
             await axios.put(`${API_URL}/api/songs/${updatedSong.idSong}`, updatedSong, { withCredentials: true });
         } catch (error) {
-            console.error('Błąd podczas aktualizacji utworu:', error);
-            throw error;
+            throw serverError(error, 'Nie udało się zapisać zmian w utworze.');
         }
     }
 
@@ -166,7 +175,11 @@ export class SongsService {
     }
 
     async restoreSong(idSong: string): Promise<void> {
-        await axios.post(`${API_URL}/api/songs/${idSong}/restore`, {}, { withCredentials: true });
+        try {
+            await axios.post(`${API_URL}/api/songs/${idSong}/restore`, {}, { withCredentials: true });
+        } catch (error) {
+            throw serverError(error, 'Nie udało się przywrócić utworu.');
+        }
     }
 
     async dismissSongReports(idSong: string): Promise<void> {

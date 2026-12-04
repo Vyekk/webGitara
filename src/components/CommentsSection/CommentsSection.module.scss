@@ -1,116 +1,147 @@
 @use 'variables' as *;
 
-.commentsSectionWrapper {
-    min-width: 780px;
-    min-height: 500px;
-    padding: 40px 0;
+.wrapper {
+    width: min(720px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
     text-align: left;
 }
 
-.commentsTopSectionWraper {
+.head {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-around;
-    align-items: center;
-    z-index: 1000000;
-    padding-bottom: 20px;
-    button {
-        width: 200px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    padding-right: 48px;
 }
 
-.commentFormWrapper {
+.title {
+    margin: 0;
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: 32px;
+    letter-spacing: -0.025em;
+}
+
+.subtitle {
+    color: var(--ink-muted);
+    font-size: 14px;
+}
+
+.primary,
+.secondary {
+    height: 44px;
+    padding: 0 18px;
+    border-radius: $radius-pill;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primary {
+    border: 0;
+    background: var(--brand-strong);
+    color: #fff;
+}
+
+.secondary {
+    border: 1px solid #2c3142;
+    background: transparent;
+    color: var(--ink);
+}
+
+.form {
     display: flex;
-    width: 100%;
     flex-direction: column;
-    margin-bottom: 1em;
-    textarea {
-        margin: 10px 0;
-    }
+    gap: 12px;
 }
 
-.commentsWrapper {
-    overflow-y: auto;
-    height: 370px;
-    padding-right: 20px;
-    &::-webkit-scrollbar {
-        width: 20px;
-    }
-
-    &::-webkit-scrollbar-track {
-        background: #f1f1f1;
-    }
-
-    &::-webkit-scrollbar-thumb {
-        background:  #888;
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
-        background: $primary-color;
-    }
-}
-
-.commentContainer {
+.label {
     display: flex;
-    margin: 10px 0;
-    gap: 2%;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #c4c8d2;
 }
 
-.comment {
-    background-color: $block-color;
-    color: $black;
-    padding: 10px;
-    flex-basis: 90%;
-    position: relative;
+.textarea {
+    min-height: 96px;
+    padding: 12px 14px;
+    border-radius: $radius-sm;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    resize: vertical;
 }
 
-.noComments {
-    margin-top: 20px;
-}
-
-.commentAuthor {
-    font-weight: bold;
-}
-
-.addCommentButtonsWrapper {
+.formButtons {
     display: flex;
+    gap: 8px;
+}
+
+.empty {
+    color: var(--ink-muted);
+}
+
+.list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
 }
 
-.commentTextArea {
-    width: 90%;
-    height: 50px;
-    resize: none;
-}
-
-.commentTextArea:focus {
-    outline: none;
-}
-
-.deleteCommentButton {
-    background-color: #f00;
-    width: 20px;
-    height: 20px;
-    color: $white;
-    padding: 5px;
-    justify-content: center;
-    align-items: center;
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    cursor: pointer;
-    display: none;
-}
-
-.comment:hover .show {
+.comment {
+    margin: 0;
     display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px;
+    border-radius: $radius-sm;
+    background: var(--surface);
+    border: 1px solid #1e2230;
 }
 
-.commentAuthorAvatar {
-    max-width: 3rem;
-    flex-basis: 8%;
-    background-color: #757575;
+.avatar {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1c2030;
+    font-weight: 800;
+}
+
+.body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.author {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+}
+
+.content {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.delete {
+    border: 0;
+    background: transparent;
+    color: var(--brand-soft);
+    font-weight: 700;
+    cursor: pointer;
+    height: 36px;
+    padding: 0 8px;
 }

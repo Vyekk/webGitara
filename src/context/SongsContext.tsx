@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { SongSummary, Comment } from '../types';
+import { SongSummary, Comment, SongTone } from '../types';
 import { SongsService } from 'services/SongsService';
 import useRequiredUser from 'utils/useRequiredUser';
 
@@ -9,6 +9,8 @@ type SongBackendDto = {
     title: string;
     default_bpm: number;
     tablature: any;
+    isPrivate?: boolean;
+    tone?: SongTone;
 };
 
 type SongHistoryVersion = { version_number: number; edited_at: string };
@@ -19,7 +21,7 @@ type SongsContextType = {
     refreshSongs: () => Promise<void>;
     deleteSong: (id: string) => Promise<void>;
     getDeletedSongs: () => SongSummary[];
-    addSong: (newSong: SongBackendDto) => Promise<void>;
+    addSong: (newSong: SongBackendDto) => Promise<string>;
     updateSong: (updatedSong: SongBackendDto) => Promise<void>;
     getTopRated?: () => Promise<SongSummary[]>;
     addCommentToSong: (songId: string, comment: Comment) => Promise<void>;
@@ -100,8 +102,9 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
             throw new Error('Nie możesz dodać utworu w imieniu innego użytkownika.');
         }
 
-        await songsService.addSong(newSong);
+        const idSong = await songsService.addSong(newSong);
         await refreshSongs();
+        return idSong;
     };
 
     const updateSong = async (updatedSong: SongBackendDto) => {

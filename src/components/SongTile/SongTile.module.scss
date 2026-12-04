@@ -1,143 +1,156 @@
 @use 'variables' as *;
 
 .songTile {
-    background-color: $block-color;
-    color: $black;
-    width: 30%;
-    height: 150px;
+    background: var(--surface);
+    border: 1px solid #1e2230;
+    border-radius: $radius-sm;
+    padding: 16px 16px 10px;
     display: flex;
-    justify-content: center;
     flex-direction: column;
-    align-items: center;
-    position: relative;
+    gap: 12px;
+    color: var(--ink);
+    min-width: 0;
+}
+
+.deleted {
+    opacity: 0.75;
+    border-style: dashed;
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.titleButton {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
     cursor: pointer;
-    h3 {
-        text-align: center;
+    min-width: 0;
+
+    &:hover .title {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    &:disabled {
+        cursor: default;
     }
 }
 
-.favouriteWrapper {
-    position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 20px;
-    height: 20px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
+.title {
+    font-weight: 700;
+    font-size: 17px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
-.reportedWrapper {
-    @extend .favouriteWrapper;
-    top: auto;
-    bottom: 5px;
+.author {
+    font-size: 14px;
+    color: var(--ink-muted);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid #1b1e2a;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.play,
+.restore {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: $radius-pill;
+    border: 0;
+    background: #1c2030;
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:hover {
+        background: #262b3d;
+    }
+}
+
+.textIcon,
+.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 8px;
+    border-radius: $radius-pill;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 15px;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--ink);
+        background: #1c2030;
+    }
 }
 
 .liked {
-    color: red;
-    display: none;
-}
-
-.unliked {
-    color: gray;
-    @extend .liked;
+    color: var(--string-1);
 }
 
 .reported {
-    @extend .liked;
+    color: var(--string-3);
 }
 
-.unreported {
-    @extend .unliked;
+.place {
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: 32px;
+    line-height: 1;
 }
 
-.managementButtons {
-    display: none;
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-    gap: 10px;
-    .comments:hover,
-    .modify:hover,
-    .delete:hover {
-        cursor: pointer;
-        color: $primary-color;
-    }
-    .songManageButtonsWrapper {
-        gap: 10px;
-        display: none;
-    }
-    .show {
-        display: flex;
-    }
+.place1 {
+    color: var(--string-5);
 }
 
-.hoverItem {
-    display: flex;
+.place2 {
+    color: #c4c8d2;
 }
 
-.songTop {
-    position: absolute;
-    color: $primary-color;
-    font-weight: bold;
-    bottom: 5px;
-    right: 5px;
-    width: 30px;
-    height: 30px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    border: 3px solid $primary-color;
+.place3 {
+    color: var(--string-3);
 }
 
-
-.isLarge {
-    width: 17.5em;
-    height: 8em;
+.errorMessage {
+    color: var(--brand-soft);
+    font-weight: 600;
 }
 
-.hidden {
-    display: none;
-}
-
-.textWrapper {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 10px;
-}
-
-@media screen and (max-width: $desktop) {
-    .isLarge {
-        width: 20.5em;
-        height: 10em;
-    }
-}
-
-@media screen and (max-width: $mobile) {
-    .isLarge {
-        width: 17.5em;
-        height: 10em;
-    }
-    .songTile {
-        width: 100%;
-    }
-}
-
-.hidden {
-    display: none;
-}
-
-// Na ekranach dotykowych nie ma najechania myszą, więc ikony (ulubione, zgłoś, edycja, usuwanie)
-// są widoczne cały czas.
-@media (hover: none) {
-    .liked,
-    .unliked,
-    .reported,
-    .unreported,
-    .managementButtons {
-        display: flex;
-    }
+.private {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(91, 150, 255, 0.12);
+    color: #b9d0ff;
+    font-size: 13px;
+    font-weight: 600;
 }

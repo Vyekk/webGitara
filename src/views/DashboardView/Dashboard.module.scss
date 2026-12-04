@@ -1,48 +1,144 @@
 @use 'variables' as *;
 
 .wrapper {
-    padding: 2em 3em;
-}
-
-.dashboardContentWrapper {
-    margin-top: 10px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-}
-
-.dashboardList {
+    width: min(1200px, 100%);
+    margin: 0 auto;
+    padding: 40px 24px 80px;
     display: flex;
     flex-direction: column;
+    gap: 40px;
 }
 
-.dashboardList:last-child {
-    flex-direction: column;
-    width: 50%;
+.title {
+    margin: 0;
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: clamp(32px, 5vw, 48px);
+    letter-spacing: -0.03em;
 }
 
-.manualList {
-    li {
-        margin-bottom: 10px;
+.lead {
+    margin-top: 8px;
+    color: var(--ink-muted);
+}
+
+.top {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 20px;
+
+    @media (max-width: 860px) {
+        grid-template-columns: 1fr;
     }
 }
 
-.dashboardHintWrapper {
-    width: 100%;
+.resume {
+    position: relative;
+    overflow: hidden;
+    padding: 28px;
+    border-radius: $radius-md;
+    background:
+        radial-gradient(120% 140% at 0% 0%, rgba(234, 37, 11, 0.22), transparent 55%),
+        var(--spotlight);
+    border: 1px solid var(--line);
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.dashboardHint {
-    color: $primary-color;
-    font-size: 0.8em;
-    width: 50%;
-    text-align: center;
-    margin: 20px 0 100px;
+.resumeLabel {
+    color: var(--brand-soft);
+    font-weight: 700;
+    font-size: 14px;
 }
 
-@media (max-width: 1300px) {
-    .dashboardList:last-child {
-        width: 100%;
+.resumeTitle {
+    margin: 0;
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: clamp(26px, 3.5vw, 36px);
+    letter-spacing: -0.025em;
+}
+
+.resumeMeta {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.progressBar {
+    height: 6px;
+    border-radius: $radius-pill;
+    background: #262a38;
+    overflow: hidden;
+    margin: 6px 0 8px;
+
+    span {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+    }
+}
+
+.resumeButton {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: $radius-pill;
+    background: var(--brand-strong);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+
+    &:hover {
+        background: #b81a04;
+    }
+}
+
+.howTo {
+    padding: 28px;
+    border-radius: $radius-md;
+    background: var(--surface);
+    border: 1px solid #1e2230;
+}
+
+.steps {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    color: #c4c8d2;
+    line-height: 1.5;
+}
+
+.sectionHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.sectionTitle {
+    margin: 0;
+    font-family: $font-display;
+    font-weight: 800;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+}
+
+.howTo .sectionTitle {
+    margin-bottom: 14px;
+}
+
+.more {
+    color: var(--brand-soft);
+    font-weight: 700;
+    text-decoration: none;
+
+    &:hover {
+        color: var(--ink);
     }
 }

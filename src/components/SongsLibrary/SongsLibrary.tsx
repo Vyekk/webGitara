@@ -1,140 +1,108 @@
-import Button from 'components/Button/Button';
-import styles from './SongsLibrary.module.scss';
-import { SongsList } from 'components/SongsList/SongsList';
-import { useEffect, useState } from 'react';
-import Input from 'components/Input/Input';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { SongsList } from 'components/SongsList/SongsList';
 import { useSongs } from 'context/SongsContext';
-import useRequiredUser from 'utils/useRequiredUser';
 import { useAuth } from 'context/AuthContext';
+import useRequiredUser from 'utils/useRequiredUser';
 import { SongSummary } from 'types';
+import styles from './SongsLibrary.module.scss';
 
 interface SongsLibraryProps {
     isShowingDeletedSongs?: boolean;
 }
 
+type Filter = 'all' | 'mine' | 'favourites' | 'deleted' | 'reported';
+
+const LIBRARY_FILTERS: { id: Filter; label: string }[] = [
+    { id: 'all', label: 'Wszystkie' },
+    { id: 'mine', label: 'Moje utwory' },
+    { id: 'favourites', label: 'Ulubione' },
+];
+
+const TRASH_FILTERS: { id: Filter; label: string }[] = [
+    { id: 'deleted', label: 'Usunięte' },
+    { id: 'reported', label: 'Zgłoszone' },
+];
+
 const SongsLibrary = ({ isShowingDeletedSongs }: SongsLibraryProps) => {
-    const [buttonType, setButtonType] = useState<'allSongs' | 'mySongs' | 'reportedSongs' | 'deletedSongs'>(
-        isShowingDeletedSongs ? 'deletedSongs' : 'allSongs',
-    );
+    const [filter, setFilter] = useState<Filter>(isShowingDeletedSongs ? 'deleted' : 'all');
     const [searchTerm, setSearchTerm] = useState('');
-    const [filteredSongs, setFilteredSongs] = useState<SongSummary[]>([]);
-    const [isShowingFavourites, setIsShowingFavourites] = useState(false);
+    const { songs, getDeletedSongs, reportedSongIds } = useSongs();
     const { isFavourite } = useAuth();
-
-    const { songs, getDeletedSongs, getAllReportedSongs } = useSongs();
     const user = useRequiredUser();
-    const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setSearchTerm(event.target.value);
-    };
+    const filters = isShowingDeletedSongs ? TRASH_FILTERS : LIBRARY_FILTERS;
 
-    const handleShowFavourites = () => {
-        setIsShowingFavourites((prev) => !prev);
-        if (!isShowingFavourites) {
-            let newFilteredSongs: SongSummary[] = [];
-            if (buttonType === 'mySongs' && user) {
-                newFilteredSongs = filteredSongs.filter((song) => {
-                    return isFavourite(song.idSong);
-                });
-            } else {
-                newFilteredSongs = songs.filter((song) => {
-                    return isFavourite(song.idSong);
-                });
-            }
-            setFilteredSongs(newFilteredSongs);
-        } else {
-            showSongs();
-        }
-    };
+    useEffect(() => setFilter(isShowingDeletedSongs ? 'deleted' : 'all'), [isShowingDeletedSongs]);
 
-    const showSongs = async () => {
-        if (isShowingDeletedSongs && buttonType === 'reportedSongs') {
-            const reported = await getAllReportedSongs();
-            const reportedIds = reported.map((r) => r.idSong);
-            const reportedSongs = songs.filter((song) => reportedIds.includes(song.idSong));
-            setFilteredSongs(reportedSongs);
-        } else if (user && buttonType === 'mySongs') {
-            const mySongs = songs.filter((song) => song.idUser === user.idUser && song.deleted_by_idUser == null);
-            setFilteredSongs(mySongs);
-        } else if (isShowingDeletedSongs || buttonType === 'deletedSongs') {
-            const deletedSongs = songs.filter((song) => song.deleted_by_idUser != null);
-            setFilteredSongs(deletedSongs);
-        } else {
-            const allSongs = songs.filter((song) => song.deleted_by_idUser == null);
-            setFilteredSongs(allSongs);
+    const visible = useMemo(() => {
+        let list: SongSummary[];
+        switch (filter) {
+            case 'mine':
+                list = songs.filter((s) => s.idUser === user.idUser);
+                break;
+            case 'favourites':
+                list = songs.filter((s) => isFavourite(s.idSong));
+                break;
+            case 'deleted':
+                list = getDeletedSongs();
+                break;
+            case 'reported':
+                list = songs.filter((s) => reportedSongIds.includes(s.idSong));
+                break;
+            default:
+                list = songs;
         }
-    };
-
-    useEffect(() => {
-        if (isShowingDeletedSongs && buttonType === 'deletedSongs') {
-            const deleted = getDeletedSongs();
-            setFilteredSongs(deleted);
-        } else if (isShowingDeletedSongs && buttonType === 'reportedSongs') {
-            showSongs();
-        } else {
-            showSongs();
-        }
-    }, [songs, buttonType, isShowingDeletedSongs]);
+        const term = searchTerm.trim().toLowerCase();
+        return term
+            ? list.filter((s) => s.songTitle.toLowerCase().includes(term) || s.author.toLowerCase().includes(term))
+            : list;
+    }, [filter, songs, searchTerm, user.idUser, isFavourite, getDeletedSongs, reportedSongIds]);
 
     return (
-        <div className={styles.songsLibraryWrapper}>
-            <div className={styles.playTopWrapper}>
-                <div className={styles.searchWrapper}>
-                    <Input id="search" onChange={handleSearch}>
-                        Wyszukaj utwór
-                    </Input>
-                    <div
-                        className={`${
-                            isShowingFavourites ? styles.favouritesIsShowing : styles.favouritesIsNotShowing
-                        } ${styles.favouriteWrapper}`}
-                        onClick={handleShowFavourites}
-                    >
-                        <FontAwesomeIcon icon={faHeart} />
-                    </div>
+        <div className={styles.page}>
+            <div className={styles.head}>
+                <div>
+                    <h1 className={styles.title}>{isShowingDeletedSongs ? 'Kosz i zgłoszenia' : 'Biblioteka'}</h1>
+                    <p className={styles.subtitle}>
+                        {isShowingDeletedSongs
+                            ? 'Usunięte utwory znikają na stałe po 30 dniach. Zgłoszone możesz odrzucić albo usunąć.'
+                            : `${songs.length} ${songs.length === 1 ? 'utwór' : 'utworów'} od społeczności webGitary`}
+                    </p>
                 </div>
                 {!isShowingDeletedSongs && (
-                    <>
-                        <Button
-                            transparent
-                            isActive={buttonType === 'allSongs'}
-                            onClick={() => setButtonType('allSongs')}
-                        >
-                            Wszystkie utwory
-                        </Button>
-
-                        <Button
-                            transparent
-                            isActive={buttonType === 'mySongs'}
-                            onClick={() => setButtonType('mySongs')}
-                        >
-                            Moje utwory
-                        </Button>
-                    </>
-                )}
-                {isShowingDeletedSongs && (
-                    <>
-                        <Button
-                            transparent
-                            isActive={buttonType === 'deletedSongs'}
-                            onClick={() => setButtonType('deletedSongs')}
-                        >
-                            Usunięte utwory
-                        </Button>
-
-                        <Button
-                            transparent
-                            isActive={buttonType === 'reportedSongs'}
-                            onClick={() => setButtonType('reportedSongs')}
-                        >
-                            Zgłoszone utwory
-                        </Button>
-                    </>
+                    <Link to="/play/edit" className={styles.newSong}>
+                        <FontAwesomeIcon icon={faPlus} /> Nowy utwór
+                    </Link>
                 )}
             </div>
-            <div className={styles.songsWrapper}>
-                <SongsList songs={filteredSongs} searchTerm={searchTerm} isShowingFavourites={isShowingFavourites} />
+            <div className={styles.toolbar}>
+                <label className={styles.search}>
+                    <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                    <span className={styles.srOnly}>Szukaj utworu</span>
+                    <input
+                        type="search"
+                        placeholder="Szukaj po tytule albo autorze"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </label>
+                <div className={styles.filters} role="group" aria-label="Filtr">
+                    {filters.map((f) => (
+                        <button
+                            key={f.id}
+                            type="button"
+                            className={styles.filter}
+                            aria-pressed={filter === f.id}
+                            onClick={() => setFilter(f.id)}
+                        >
+                            {f.label}
+                        </button>
+                    ))}
+                </div>
             </div>
+            <SongsList songs={visible} />
         </div>
     );
 };

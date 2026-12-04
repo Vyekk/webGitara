@@ -1,87 +1,112 @@
-import Logo from 'components/Logo/Logo';
-import Modal from 'components/Modal/Modal';
 import { SongsList } from 'components/SongsList/SongsList';
-import Title from 'components/Title/Title';
 import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { SongSummary } from 'types';
 import styles from 'views/DashboardView/Dashboard.module.scss';
 import { useSongs } from 'context/SongsContext';
-import { useLocation } from 'react-router';
 import { useAuth } from 'context/AuthContext';
+import { loadLastProgress } from 'player/preferences';
 
 const DashboardView = () => {
     const [bestSongsList, setBestSongsList] = useState<SongSummary[]>([]);
-    const { getTopRated } = useSongs();
-    const location = useLocation();
-    const { getLastPlayedSongs } = useAuth();
     const [lastPlayedSongsList, setLastPlayedSongsList] = useState<SongSummary[]>([]);
-
-    const fetchSongsUserStorge = async () => {
-        if (getTopRated) {
-            setBestSongsList((await getTopRated()) || []);
-        } else {
-            setBestSongsList([]);
-        }
-    };
+    const { getTopRated } = useSongs();
+    const { user, getLastPlayedSongs } = useAuth();
+    const location = useLocation();
+    const progress = loadLastProgress();
 
     useEffect(() => {
+        let cancelled = false;
         const fetchData = async () => {
-            await fetchSongsUserStorge();
-            const lastPlayedSongsList = getLastPlayedSongs();
-            setLastPlayedSongsList((await lastPlayedSongsList) || []);
+            const [top, last] = await Promise.all([
+                getTopRated ? getTopRated() : Promise.resolve([]),
+                getLastPlayedSongs(),
+            ]);
+            if (cancelled) return;
+            setBestSongsList(top || []);
+            setLastPlayedSongsList(last || []);
         };
         fetchData();
+        return () => {
+            cancelled = true;
+        };
     }, [location]);
 
+    const percent = progress && progress.steps > 0 ? Math.round(((progress.step + 1) / progress.steps) * 100) : 0;
+
     return (
-        <>
-            <div className={styles.wrapper}>
-                <Logo />
-                <div className={styles.dashboardContentWrapper}>
-                    <div className={styles.dashboardList}>
-                        <Title tag="h2">Najpopularniejsze</Title>
-                        <SongsList isVertical songs={bestSongsList} />
-                    </div>
-                    <div className={styles.dashboardList}>
-                        <Title tag="h2">Ostatnio grane</Title>
-                        <SongsList isVertical songs={lastPlayedSongsList} />
-                    </div>
-                    <div className={styles.dashboardList}>
-                        <Title tag="h2">Instrukcja</Title>
-                        <Modal isMax>
-                            <p>
-                                Witaj w aplikacji webGitara! Aby zacząć praktykę grania na gitarze zastosuj się do
-                                poniższych kroków:
-                            </p>
-                            <ol className={styles.manualList}>
-                                <li>
-                                    Na ekranie głównym możesz wybrać najpopularniejsze lub ostatnio grane przez siebie
-                                    utwory. W celu praktyki kliknij utwór lub wybierz przycisk biblioteki na pasku
-                                    zadań, aby wybrać utwór z listy. W bibliotece możesz również oceniać utwory, dodawać
-                                    komentarze, oraz dodać je do ulubionych w celu łatwiejszego wyszukiwania.
-                                </li>
-                                <li>
-                                    Po wybraniu utworu zobaczysz swoją wirtualną gitarę wraz z kontrolkami do sterowania
-                                    utworem. Teraz możesz dostosować tempo utworu, przewijać go i sterować. Na pasku
-                                    zadań posiadasz również przycisk do dodawania własnych utworów do biblioteki. Po
-                                    jego naciśnięciu otworzy się widok tabulatury, którą możesz edytować, dostosować
-                                    domyślne tempo, dobrać odpowiednie wartości rytmiczne. Po zapisaniu utworu będzie on
-                                    dostępny w ogólnej bibliotece oraz w zakładce moje utwory, w której możesz dalej go
-                                    edytować lub usunąć.
-                                </li>
-                                <li>Baw się dobrze i praktykuj grę na gitarze</li>
-                            </ol>
-                        </Modal>
-                    </div>
-                </div>
-                <div className={styles.dashboardHintWrapper}>
-                    <p className={styles.dashboardHint}>
-                        Aby rozpocząć praktykę, wybierz utwór z listy najpopularniejszych lub ostatnio granych. Możesz
-                        również dodać własny utwór do biblioteki, klikając przycisk poniżej.
-                    </p>
-                </div>
+        <div className={styles.wrapper}>
+            <header className={styles.greeting}>
+                <h1 className={styles.title}>Cześć{user ? `, ${user.username}` : ''}</h1>
+                <p className={styles.lead}>Wybierz utwór i zacznij ćwiczyć. Tempo zmienisz w każdej chwili.</p>
+            </header>
+
+            <div className={styles.top}>
+                {progress ? (
+                    <section className={styles.resume} aria-labelledby="resume-title">
+                        <p className={styles.resumeLabel}>Graj dalej</p>
+                        <h2 id="resume-title" className={styles.resumeTitle}>
+                            {progress.title}
+                        </h2>
+                        <p className={styles.resumeMeta}>
+                            {progress.author} · krok {progress.step + 1} z {progress.steps} · {progress.bpm} BPM
+                        </p>
+                        <div className={styles.progressBar} aria-hidden="true">
+                            <span style={{ width: `${percent}%` }} />
+                        </div>
+                        <Link className={styles.resumeButton} to={`/play/guitar/${progress.idSong}?wznow=1`}>
+                            Wróć do ćwiczenia
+                        </Link>
+                    </section>
+                ) : (
+                    <section className={styles.resume} aria-labelledby="resume-title">
+                        <p className={styles.resumeLabel}>Pierwsze kroki</p>
+                        <h2 id="resume-title" className={styles.resumeTitle}>
+                            Zacznij od biblioteki
+                        </h2>
+                        <p className={styles.resumeMeta}>
+                            Wybierz utwór, a tutaj pojawi się miejsce, w którym skończyłeś.
+                        </p>
+                        <Link className={styles.resumeButton} to="/play/biblioteka">
+                            Otwórz bibliotekę
+                        </Link>
+                    </section>
+                )}
+
+                <section className={styles.howTo} aria-labelledby="howto-title">
+                    <h2 id="howto-title" className={styles.sectionTitle}>
+                        Jak ćwiczyć
+                    </h2>
+                    <ol className={styles.steps}>
+                        <li>Zacznij w wolnym tempie, nawet 60% docelowego.</li>
+                        <li>Trudny fragment zapętl (klawisze A i B) i powtarzaj.</li>
+                        <li>Włącz trener tempa – podniesie BPM po każdym przejściu pętli.</li>
+                        <li>Spacja to start i pauza, strzałki przesuwają o krok.</li>
+                    </ol>
+                </section>
             </div>
-        </>
+
+            <section className={styles.listSection} aria-labelledby="top-title">
+                <div className={styles.sectionHead}>
+                    <h2 id="top-title" className={styles.sectionTitle}>
+                        Najpopularniejsze
+                    </h2>
+                    <Link className={styles.more} to="/play/biblioteka">
+                        Cała biblioteka
+                    </Link>
+                </div>
+                <SongsList songs={bestSongsList} />
+            </section>
+
+            <section className={styles.listSection} aria-labelledby="last-title">
+                <div className={styles.sectionHead}>
+                    <h2 id="last-title" className={styles.sectionTitle}>
+                        Ostatnio grane
+                    </h2>
+                </div>
+                <SongsList songs={lastPlayedSongsList} />
+            </section>
+        </div>
     );
 };
 

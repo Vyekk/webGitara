@@ -1,16 +1,44 @@
+@use 'variables' as *;
+
 .wrapper {
-    margin-bottom: 5px;
     width: 100%;
-    display: flex;
-    justify-content: flex-start;
-    .input {
-        padding: 10px 30px 10px 10px;
-        width: 100%;
+    margin-bottom: 10px;
+}
+
+.input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: $radius-sm;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    transition: border-color 0.15s ease-out;
+
+    &::placeholder {
+        color: var(--ink-subtle);
     }
-    .input:focus {
-        outline: none;
-        border-color: none;
-        -webkit-box-shadow: none;
-        box-shadow: none;
+
+    &:hover {
+        border-color: #333a4d;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--brand-soft);
+        outline-offset: 1px;
+        border-color: transparent;
+    }
+
+    &[type='checkbox'],
+    &[type='radio'] {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--brand);
+    }
+
+    &[type='file'] {
+        padding: 10px 14px;
+        height: auto;
     }
 }

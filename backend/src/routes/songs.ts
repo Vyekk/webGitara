@@ -40,7 +40,7 @@ router.put('/:id', authenticateToken, asyncHandler(updateSong));
 router.delete('/:id', authenticateToken, asyncHandler(deleteSong));
 
 router.get('/:id/history', asyncHandler(getSongHistoryVersions));
-router.get('/:id/history/:version', asyncHandler(getSongHistoryVersion));
+router.get('/:id/history/:version', optionalAuth, asyncHandler(getSongHistoryVersion));
 
 router.get('/:id/tablature', optionalAuth, asyncHandler(downloadTablature));
 

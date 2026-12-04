@@ -1,3 +1,19 @@
+// Techniki gry zapisane przy nucie. Legato (hammer, pull, slide) dotyczy przejścia
+// z poprzedniej nuty na tej samej strunie do tej nuty.
+export type Technique =
+    | 'hammer'
+    | 'pull'
+    | 'slideUp'
+    | 'slideDown'
+    | 'bend'
+    | 'release'
+    | 'vibrato'
+    | 'mute'
+    | 'dead'
+    | 'tap'
+    | 'harmonic'
+    | 'pinch';
+
 export type TabNote =
     | {
           rest: true;
@@ -10,6 +26,15 @@ export type TabNote =
           duration: string;
           guitarString: number;
           guitarFret: number;
+          technique?: Technique;
+          // Podciągnięcie / puszczenie: o ile półtonów (1 = pół tonu, 2 = cały ton, 3 = półtora tonu).
+          bend?: number;
+          // Przebieg podciągnięcia z pliku Rocksmitha: [część czasu dźwięku 0–1, półtony], np. podciągnij i puść.
+          bendPoints?: [number, number][];
+          // Vibrato razem z inną techniką (np. slide albo podciągnięcie z vibrato).
+          vibrato?: boolean;
+          // Jak długo dźwięk wybrzmiewa (w ćwierćnutach), jeśli dłużej niż jego krok.
+          sustain?: number;
       };
 
 export type Step = TabNote[];
@@ -26,6 +51,10 @@ export type Song = {
     deleted_by_idUser?: string | null;
     tablature: Tablature;
     bpm: number;
+    // Prywatny utwór (np. import z Rocksmitha): widzi go tylko właściciel, nie trafia do biblioteki.
+    isPrivate?: boolean;
+    // Brzmienie gitary ustawione przez autora.
+    tone?: { type: 'clean' | 'crunch' | 'distortion'; gain: number };
 };
 
 export type ChordPosition = {

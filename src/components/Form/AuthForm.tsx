@@ -3,7 +3,6 @@ import Title from 'components/Title/Title';
 import styles from 'components/Form/AuthForm.module.scss';
 import Input from 'components/Input/Input';
 import Button from 'components/Button/Button';
-import Radio from 'components/FormRadio/FormRadio';
 import { UsersService } from 'services/UsersService';
 import { useAuth } from 'context/AuthContext';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -130,27 +129,41 @@ const AuthForm = () => {
                 </>
             ) : (
                 <>
-                    {activeOption === types.login ? <Title>Zaloguj się</Title> : <Title>Zarejestruj się</Title>}
-                    {activeOption === types.login ? <p>i kontynuuj praktykę</p> : <p>i wkrocz do świata muzyki</p>}
+                    {activeOption === types.login ? (
+                        <Title tag="h1">Witaj z powrotem</Title>
+                    ) : (
+                        <Title tag="h1">Załóż konto</Title>
+                    )}
+                    <p className={styles.lead}>
+                        {activeOption === types.login
+                            ? 'Zaloguj się i wróć do ćwiczeń.'
+                            : 'Konto jest darmowe. Potrzebujesz tylko e-maila.'}
+                    </p>
                     <form className={styles.form} onSubmit={activeOption == types.login ? handleLogin : handleRegister}>
-                        <div className={styles.radioWrapper}>
-                            <Radio
-                                name="formType"
-                                value={types.login}
-                                checked={activeOption === types.login}
-                                onChange={() => setActiveOption(types.login)}
-                            />
-                            <Radio
-                                name="formType"
-                                value={types.register}
-                                checked={activeOption === types.register}
-                                onChange={() => setActiveOption(types.register)}
-                            />
+                        <div className={styles.switcher} role="tablist" aria-label="Logowanie lub rejestracja">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeOption === types.login}
+                                className={activeOption === types.login ? styles.switchActive : styles.switchButton}
+                                onClick={() => setActiveOption(types.login)}
+                            >
+                                Logowanie
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeOption === types.register}
+                                className={activeOption === types.register ? styles.switchActive : styles.switchButton}
+                                onClick={() => setActiveOption(types.register)}
+                            >
+                                Rejestracja
+                            </button>
                         </div>
                         <div className={styles.inputWrapper}>
                             <div className={styles.loginPasswordWrapper}>
                                 <Input id="login" onChange={(e) => setUsername(e.target.value)}>
-                                    Login
+                                    Nick lub e-mail
                                 </Input>
                                 <Input id="password" type="password" onChange={(e) => setPassword(e.target.value)}>
                                     Hasło
@@ -200,7 +213,9 @@ const AuthForm = () => {
                                 </div>
                             ) : null}
                         </div>
-                        <Button type="submit">{activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}</Button>
+                        <Button type="submit" className={styles.submit}>
+                            {activeOption === types.login ? 'Zaloguj' : 'Zarejestruj'}
+                        </Button>
                         {info && <div className={styles.info}>{info}</div>}
                         {error && <div className={styles.error}>{error}</div>}
                         {activeOption === types.login && canResendActivation && (

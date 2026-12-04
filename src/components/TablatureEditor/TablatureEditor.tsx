@@ -2,6 +2,7 @@ import styles from 'components/TablatureEditor/TablatureEditor.module.scss';
 import { useEffect } from 'react';
 import { ChordPosition } from 'types';
 import { TablatureActiveLineColumn } from 'types';
+import { CELL_PATTERN, NUMBER_OF_FRETS } from 'player/music';
 
 interface TablatureEditorProps {
     numberOfStrings: number;
@@ -17,6 +18,8 @@ interface TablatureEditorProps {
     setFormData: React.Dispatch<React.SetStateAction<Record<string, string>>>;
     formDataDuration: Record<string, string>;
     setFormDataDuration: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+    // Kolumna, która właśnie gra przy odsłuchu (numer kolumny w tej linii).
+    playingColumn?: number | null;
 }
 
 const TablatureEditor: React.FC<TablatureEditorProps> = ({
@@ -33,8 +36,9 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
     setFormData,
     formDataDuration,
     setFormDataDuration,
+    playingColumn = null,
 }) => {
-    const stringsLabels = ['E', 'A', 'D', 'G', 'B', 'E'];
+    const stringsLabels = ['E', 'A', 'D', 'G', 'H', 'e'];
     const tablatureColumnNumber = activeColumn?.tablatureColumnNumber ?? null;
     const tablatureLineNumber = activeColumn?.tablatureLineNumber ?? null;
 
@@ -124,9 +128,11 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
         const stringIndex = e.target.dataset.string;
         const tabColumnIndex = e.target.dataset.tabcolumn;
         const key = `string-${stringIndex}-column-${tabColumnIndex}-line-${tablatureLineIndex}`;
-        const value = e.target.value;
+        const value = e.target.value.toLowerCase();
 
-        const isValid = value === '' || (/^\d{1,2}$/.test(value) && +value >= 0 && +value <= 24);
+        // Próg 0–24, opcjonalnie z techniką jak w tabulaturach: h7, p5, /7, \5, 7b, 7b1, 7r, 7~, 7m, x.
+        const digits = value.match(/\d+/);
+        const isValid = value === '' || (CELL_PATTERN.test(value) && (!digits || +digits[0] <= NUMBER_OF_FRETS));
         if (!isValid) return;
         insertDefaultDuration();
         setFormData((prev) => ({
@@ -135,11 +141,52 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
         }));
     };
 
+    // Strzałki przechodzą między komórkami tak, jak widać je na ekranie:
+    // lewo/prawo po kolumnach (na końcu linii do sąsiedniej linii), góra/dół po strunach.
+    const COLUMNS = 50;
+    const handleTablatureKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (
+            !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey
+        ) {
+            return;
+        }
+        let string = Number(e.currentTarget.dataset.string);
+        let column = Number(e.currentTarget.dataset.tabcolumn);
+        let line = tablatureLineIndex;
+        // Struna wyżej na ekranie: przy cienkiej strunie na górze to mniejszy numer struny.
+        const up = isReversed ? 1 : -1;
+        if (e.key === 'ArrowUp') string += up;
+        if (e.key === 'ArrowDown') string -= up;
+        if (e.key === 'ArrowLeft') column -= 1;
+        if (e.key === 'ArrowRight') column += 1;
+        if (column < 1) {
+            line -= 1;
+            column = COLUMNS;
+        }
+        if (column > COLUMNS) {
+            line += 1;
+            column = 1;
+        }
+        if (string < 1 || string > numberOfStrings) return;
+        const target = document.querySelector<HTMLInputElement>(
+            `input[data-line="${line}"][data-string="${string}"][data-tabcolumn="${column}"]`,
+        );
+        if (!target) return;
+        e.preventDefault();
+        target.focus();
+    };
+
     const handleTablatureInputClick = (e: React.FocusEvent<HTMLInputElement>) => {
+        // Zaznaczamy zawartość, żeby nowa wartość od razu zastąpiła starą.
+        e.target.select();
         e.preventDefault();
         setActiveColumn({
             tablatureLineNumber: tablatureLineIndex,
             tablatureColumnNumber: e.target.dataset.tabcolumn ?? null,
+            tablatureString: e.target.dataset.string ? Number(e.target.dataset.string) : null,
         });
     };
 
@@ -165,7 +212,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                     tablatureLineNumber === tablatureLineIndex
                                         ? styles.activeTabColumn
                                         : ''
-                                }`}
+                                } ${playingColumn === tabColumnIndex + 1 ? styles.playingColumn : ''}`}
                                 data-string={numberOfStrings - stringIndex}
                                 data-tabcolumn={tabColumnIndex + 1}
                             >
@@ -211,9 +258,22 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                             }-line-${tablatureLineIndex}`
                                         ] === '|'
                                     }
-                                    maxLength={2}
-                                    aria-label="Tablature input"
+                                    maxLength={5}
+                                    data-long={
+                                        (
+                                            formData[
+                                                `string-${numberOfStrings - stringIndex}-column-${
+                                                    tabColumnIndex + 1
+                                                }-line-${tablatureLineIndex}`
+                                            ] || ''
+                                        ).length > 2 || undefined
+                                    }
+                                    aria-label={`Struna ${numberOfStrings - stringIndex}, kolumna ${
+                                        tabColumnIndex + 1
+                                    }`}
                                     onFocus={handleTablatureInputClick}
+                                    onKeyDown={handleTablatureKeyDown}
+                                    data-line={tablatureLineIndex}
                                 ></input>
                             </div>
                         ))}
