@@ -27,6 +27,33 @@
     border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
 
+// Ścieżki slide (ciągłe) i hammer-on / pull-off (przerywane) między nutami.
+.paths {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 0;
+
+    path {
+        fill: none;
+        stroke-linecap: round;
+        transition: opacity 0.15s ease-out;
+    }
+}
+
+.slidePath {
+    stroke-width: 6px;
+    opacity: 0.75;
+}
+
+.legatoPath {
+    stroke-width: 2.5px;
+    stroke-dasharray: 5 5;
+}
+
 .note {
     grid-row: 1;
     align-self: end;
@@ -35,7 +62,6 @@
     z-index: 1;
     width: calc((100% - 6px) / var(--count));
     margin-left: calc(3px + (100% - 6px) / var(--count) * var(--index));
-    min-height: 18px;
     border-radius: 9px;
     background: var(--color);
     box-shadow: 0 0 12px color-mix(in srgb, var(--color) 45%, transparent);
@@ -46,11 +72,62 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 4px;
     overflow: hidden;
     white-space: nowrap;
     will-change: transform;
     transition: opacity 0.15s ease-out;
+
+    &[data-small='1'] {
+        border-radius: 4px;
+
+        .text {
+            display: none;
+        }
+    }
+}
+
+.text {
+    padding-bottom: 3px;
+}
+
+// Pusta struna: belka przez całą szerokość pasa, jak w Rocksmicie. Kilka pustych strun naraz
+// układa się lekko jedna nad drugą.
+.openNote {
+    grid-row: 1;
+    grid-column: 2 / -1;
+    align-self: end;
+    position: relative;
+    z-index: 1;
+    margin: 0 4px calc(var(--index) * 5px);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color) 80%, transparent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color) 40%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #07080c;
+    font-weight: 900;
+    will-change: transform;
+    transition: opacity 0.15s ease-out;
+}
+
+// Palm mute i stłumiona struna: znak ✕ na środku.
+.cross {
+    font-style: normal;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.openNote[data-small='1'] .cross {
+    font-size: 10px;
+}
+
+.crossed {
+    background: repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color) 80%, transparent) 0 18px,
+        color-mix(in srgb, var(--color) 60%, transparent) 18px 20px
+    );
 }
 
 // Znaczek techniki na kapsule.

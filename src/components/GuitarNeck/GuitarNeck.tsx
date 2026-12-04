@@ -31,6 +31,7 @@ interface GuitarNeckProps {
         currentStep: number;
         isPlaying: boolean;
         loopEnd: number | null;
+        bpm: number;
     };
 }
 

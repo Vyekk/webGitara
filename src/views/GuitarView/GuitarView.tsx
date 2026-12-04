@@ -369,6 +369,7 @@ const GuitarView = () => {
                                   currentStep,
                                   isPlaying: player.isPlaying,
                                   loopEnd: player.loop ? player.loop.end : null,
+                                  bpm: player.bpm,
                               }
                             : undefined
                     }
