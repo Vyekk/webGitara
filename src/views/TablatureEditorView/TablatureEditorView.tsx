@@ -679,8 +679,8 @@ const TablatureEditorView = () => {
                     </div>
                     <p className={styles.toolHint}>
                         Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie. Techniki możesz też wpisać w komórce
-                        jak w tabach: h7, p5, /7, t7, 7b, 7r, 7~, 7m, 7*, 12&lt;, x. Vibrato do innej techniki: dopisz
-                        ~ na końcu, np. /7~.
+                        jak w tabach: h7, p5, /7, t7, 7b, 7r, 7~, 7m, 7*, 12&lt;, x. Vibrato do innej techniki: dopisz ~
+                        na końcu, np. /7~.
                     </p>
                 </section>
 

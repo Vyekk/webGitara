@@ -235,13 +235,19 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
                 await startAudio();
                 const seconds = (stepDurationQuarters(step) * 60) / bpmRef.current;
                 playableNotes(step).forEach((n) =>
-                    playNote(n.guitarString, n.guitarFret, Math.max(seconds, ((n.sustain ?? 0) * 60) / bpmRef.current), undefined, {
-                        technique: n.technique,
-                        bend: n.bend,
-                        bendPoints: n.bendPoints,
-                        vibrato: n.vibrato,
-                        fromFret: before[target]?.[n.guitarString],
-                    }),
+                    playNote(
+                        n.guitarString,
+                        n.guitarFret,
+                        Math.max(seconds, ((n.sustain ?? 0) * 60) / bpmRef.current),
+                        undefined,
+                        {
+                            technique: n.technique,
+                            bend: n.bend,
+                            bendPoints: n.bendPoints,
+                            vibrato: n.vibrato,
+                            fromFret: before[target]?.[n.guitarString],
+                        },
+                    ),
                 );
             }
         },

@@ -314,7 +314,8 @@ export function parseRocksmithXml(xml: string): RocksmithImport {
         } else if (num(a.vibrato) > 0) technique = 'vibrato';
         else if (a.palmMute === '1' || chord?.palmMute === '1') technique = 'mute';
         // Vibrato może być dodatkiem do innej techniki (np. slide albo podciągnięcie z vibrato).
-        const vibrato = technique !== undefined && technique !== 'vibrato' && technique !== 'dead' && num(a.vibrato) > 0;
+        const vibrato =
+            technique !== undefined && technique !== 'vibrato' && technique !== 'dead' && num(a.vibrato) > 0;
 
         // Nuta połączona z poprzednią (bez slide'u) na tym samym progu to przedłużenie dźwięku: nie szarpiemy ponownie.
         if (link && link.slideTo < 0 && link.fret === raw.fret && !technique) {
@@ -461,8 +462,8 @@ export function parseRocksmithXml(xml: string): RocksmithImport {
     const tone: SongTone = /dist|metal|lead|drive|heavy|high gain|hi-gain|thrash|djent/.test(toneName)
         ? { type: 'distortion', gain: 60 }
         : /crunch|rock|blues|overdrive/.test(toneName)
-          ? { type: 'crunch', gain: 50 }
-          : { type: 'clean', gain: 50 };
+        ? { type: 'crunch', gain: 50 }
+        : { type: 'clean', gain: 50 };
 
     return {
         title: text(xml, 'title'),

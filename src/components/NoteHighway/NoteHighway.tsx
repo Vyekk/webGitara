@@ -236,84 +236,80 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
     const content = useMemo(
         () => (
             <>
-            {columns.split(' ').map((_, c) => (
-                <span key={`lane-${c}`} data-lane className={styles.lane} style={{ gridColumn: c + 1 }} />
-            ))}
-            {beats.map((tick) => (
-                <span
-                    key={`beat-${tick}`}
-                    data-start={tick}
-                    className={styles.beat}
-                />
-            ))}
-            <svg ref={svgRef} className={styles.paths}>
-                {connectors.map((c) => (
-                    <path
-                        key={c.key}
-                        data-from={c.fromStart}
-                        data-to={c.toStart}
-                        data-from-fret={c.fromFret}
-                        data-to-fret={c.toFret}
-                        className={styles.slidePath}
-                        style={{ stroke: stringColor(c.string) }}
-                    />
+                {columns.split(' ').map((_, c) => (
+                    <span key={`lane-${c}`} data-lane className={styles.lane} style={{ gridColumn: c + 1 }} />
                 ))}
-            </svg>
-            {notes.map((n) =>
-                n.open ? (
-                    <span
-                        key={n.key}
-                        data-start={n.start}
-                        data-gap={n.gap}
-                        data-open="1"
-                        className={`${styles.openNote} ${n.cross ? styles.crossed : ''}`}
-                        style={
-                            {
-                                gridColumn: `${n.zone[0] + 2} / ${n.zone[1] + 3}`,
-                                '--color': stringColor(n.string),
-                                '--index': n.index,
-                            } as CSSProperties
-                        }
-                    >
-                        {n.cross &&
-                            [0, 1, 2, 3].map((k) => (
-                                <i key={k} className={styles.cross}>
-                                    ✕
-                                </i>
-                            ))}
-                    </span>
-                ) : (
-                    [
-                        <span
-                            key={`${n.key}-tail`}
-                            data-start={n.start}
-                            data-tail={n.length}
-                            data-length={n.length}
-                            className={styles.tail}
-                            style={{ gridColumn: n.fret + 2, '--color': stringColor(n.string) } as CSSProperties}
-                        />,
+                {beats.map((tick) => (
+                    <span key={`beat-${tick}`} data-start={tick} className={styles.beat} />
+                ))}
+                <svg ref={svgRef} className={styles.paths}>
+                    {connectors.map((c) => (
+                        <path
+                            key={c.key}
+                            data-from={c.fromStart}
+                            data-to={c.toStart}
+                            data-from-fret={c.fromFret}
+                            data-to-fret={c.toFret}
+                            className={styles.slidePath}
+                            style={{ stroke: stringColor(c.string) }}
+                        />
+                    ))}
+                </svg>
+                {notes.map((n) =>
+                    n.open ? (
                         <span
                             key={n.key}
                             data-start={n.start}
                             data-gap={n.gap}
-                            className={styles.note}
+                            data-open="1"
+                            className={`${styles.openNote} ${n.cross ? styles.crossed : ''}`}
                             style={
                                 {
-                                    gridColumn: n.fret + 2,
+                                    gridColumn: `${n.zone[0] + 2} / ${n.zone[1] + 3}`,
                                     '--color': stringColor(n.string),
-                                    '--count': n.count,
                                     '--index': n.index,
                                 } as CSSProperties
                             }
                         >
-                            <span className={styles.text}>
-                                {n.label}
-                                {n.mark && <i className={styles.mark}>{n.mark}</i>}
-                            </span>
-                        </span>,
-                    ]
-                ),
-            )}
+                            {n.cross &&
+                                [0, 1, 2, 3].map((k) => (
+                                    <i key={k} className={styles.cross}>
+                                        ✕
+                                    </i>
+                                ))}
+                        </span>
+                    ) : (
+                        [
+                            <span
+                                key={`${n.key}-tail`}
+                                data-start={n.start}
+                                data-tail={n.length}
+                                data-length={n.length}
+                                className={styles.tail}
+                                style={{ gridColumn: n.fret + 2, '--color': stringColor(n.string) } as CSSProperties}
+                            />,
+                            <span
+                                key={n.key}
+                                data-start={n.start}
+                                data-gap={n.gap}
+                                className={styles.note}
+                                style={
+                                    {
+                                        gridColumn: n.fret + 2,
+                                        '--color': stringColor(n.string),
+                                        '--count': n.count,
+                                        '--index': n.index,
+                                    } as CSSProperties
+                                }
+                            >
+                                <span className={styles.text}>
+                                    {n.label}
+                                    {n.mark && <i className={styles.mark}>{n.mark}</i>}
+                                </span>
+                            </span>,
+                        ]
+                    ),
+                )}
             </>
         ),
         [notes, connectors, beats, columns],
