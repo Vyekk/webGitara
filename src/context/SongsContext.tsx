@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { SongSummary, Comment } from '../types';
+import { SongSummary, Comment, SongTone } from '../types';
 import { SongsService } from 'services/SongsService';
 import useRequiredUser from 'utils/useRequiredUser';
 
@@ -10,6 +10,7 @@ type SongBackendDto = {
     default_bpm: number;
     tablature: any;
     isPrivate?: boolean;
+    tone?: SongTone;
 };
 
 type SongHistoryVersion = { version_number: number; edited_at: string };

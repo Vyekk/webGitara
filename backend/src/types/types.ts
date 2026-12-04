@@ -35,6 +35,8 @@ export type Song = {
     bpm: number;
     // Prywatny utwór (np. import z Rocksmitha): widzi go tylko właściciel, nie trafia do biblioteki.
     isPrivate?: boolean;
+    // Brzmienie gitary ustawione przez autora.
+    tone?: { type: 'clean' | 'crunch' | 'distortion'; gain: number };
 };
 
 export type ChordPosition = {

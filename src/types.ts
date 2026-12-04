@@ -22,6 +22,10 @@ export type TabNote =
 export type Step = TabNote[];
 export type Tablature = Step[];
 
+// Brzmienie gitary w utworze: czyste, lekki przester (crunch) albo mocny (metal); gain 0–100.
+export type ToneType = 'clean' | 'crunch' | 'distortion';
+export type SongTone = { type: ToneType; gain: number };
+
 export type Song = {
     idSong: string;
     songTitle: string;
@@ -35,6 +39,7 @@ export type Song = {
     bpm: number;
     // Prywatny utwór (np. import z Rocksmitha): widzi go tylko właściciel, nie trafia do biblioteki.
     isPrivate?: boolean;
+    tone?: SongTone;
 };
 
 // Utwór na liście (biblioteka, ranking, ostatnio grane): bez tabulatury i treści komentarzy,

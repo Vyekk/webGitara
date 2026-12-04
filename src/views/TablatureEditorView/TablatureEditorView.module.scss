@@ -250,3 +250,10 @@
 .errorMessage {
     white-space: pre-line;
 }
+
+.range {
+    width: 100%;
+    height: 48px;
+    accent-color: var(--brand);
+    cursor: pointer;
+}

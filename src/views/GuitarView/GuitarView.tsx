@@ -1,4 +1,4 @@
-import { CSSProperties, useContext, useEffect, useState } from 'react';
+import { CSSProperties, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -16,7 +16,7 @@ import {
     faVolumeHigh,
     faVolumeXmark,
 } from '@fortawesome/free-solid-svg-icons';
-import { Song } from 'types';
+import { Song, SongTone, ToneType } from 'types';
 import { SongsService } from 'services/SongsService';
 import { Context } from 'views/PlayView/PlayView';
 import API_URL from 'config';
@@ -63,7 +63,14 @@ const GuitarView = () => {
         }
     };
 
-    const player = usePlayer(song?.tablature ?? null, song?.bpm ?? 120);
+    const effectiveTone = useMemo<SongTone>(
+        () =>
+            prefs.toneOverride === 'song'
+                ? song?.tone ?? { type: 'clean', gain: 50 }
+                : { type: prefs.toneOverride, gain: song?.tone?.gain ?? 60 },
+        [prefs.toneOverride, song?.tone?.type, song?.tone?.gain],
+    );
+    const player = usePlayer(song?.tablature ?? null, song?.bpm ?? 120, effectiveTone);
     const { steps, currentStep } = player;
 
     // Pełny utwór pobieramy po id z adresu.
@@ -276,6 +283,19 @@ const GuitarView = () => {
                 >
                     Tabulatura
                 </button>
+                <label className={styles.toolLabel}>
+                    Brzmienie
+                    <select
+                        className={styles.select}
+                        value={prefs.toneOverride}
+                        onChange={(e) => setPrefs({ toneOverride: e.target.value as 'song' | ToneType })}
+                    >
+                        <option value="song">Jak w utworze</option>
+                        <option value="clean">Czyste</option>
+                        <option value="crunch">Crunch</option>
+                        <option value="distortion">Przester</option>
+                    </select>
+                </label>
                 <label className={styles.toolLabel}>
                     Na nutach
                     <select

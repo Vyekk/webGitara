@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getDraw, getTransport, now, start as startAudio, Volume } from 'tone';
-import { Tablature } from 'types';
-import { setupSamplePlayer, disposeSamplePlayer, playNote, playClick, disposeClick } from 'utils/playNote';
+import { SongTone, Tablature } from 'types';
+import { setupSamplePlayer, disposeSamplePlayer, playNote, playClick, disposeClick, setTone } from 'utils/playNote';
 import { buildTimeline, playableNotes, PPQ, previousFrets, stepDurationQuarters } from './music';
 
 export const BPM_MIN = 30;
@@ -15,7 +15,7 @@ const clampBpm = (bpm: number) => Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round
 
 // Odtwarzacz utworu oparty na zegarze Tone.js (Transport): kroki, metronom, odliczanie,
 // pętla A–B i trener tempa są zaplanowane na jednej osi czasu, więc rytm się nie rozjeżdża.
-export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
+export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?: SongTone) {
     const [currentStep, setCurrentStep] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
     const [countInBeat, setCountInBeat] = useState<number | null>(null);
@@ -76,6 +76,11 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
     useEffect(() => {
         getTransport().bpm.value = bpm;
     }, [bpm]);
+
+    // Brzmienie (czyste / przester): przełączamy łańcuch efektów, gdy próbki są gotowe.
+    useEffect(() => {
+        if (isReady) setTone(tone);
+    }, [isReady, tone?.type, tone?.gain]);
 
     useEffect(() => {
         if (volumeRef.current) volumeRef.current.mute = isMuted;

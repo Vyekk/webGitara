@@ -1,5 +1,5 @@
-import { Filter, Gain, MembraneSynth, ToneAudioBuffer, ToneBufferSource, Volume, now } from 'tone';
-import { Technique } from 'types';
+import { Distortion, Filter, Gain, MembraneSynth, ToneAudioBuffer, ToneBufferSource, ToneAudioNode, Volume, now } from 'tone';
+import { SongTone, Technique } from 'types';
 
 const baseUrls: Record<number, string> = {
     1: '/samples/e1.mp3',
@@ -15,6 +15,9 @@ const baseUrls: Record<number, string> = {
 // (podciąganie, slide, vibrato). Struna gra jeden dźwięk naraz: nowa nuta ucisza poprzednią.
 const buffers: Record<number, ToneAudioBuffer> = {};
 let output: Volume | null = null;
+// Wejście efektów: głosy strun → (przester → kolumna) → głośność.
+let fxInput: Gain | null = null;
+let fxNodes: ToneAudioNode[] = [];
 type Voice = { gain: Gain };
 const lastVoice: Record<number, Voice | undefined> = {};
 
@@ -28,6 +31,8 @@ const rate = (semitones: number) => Math.pow(2, semitones / 12);
 export async function setupSamplePlayer(volume: Volume): Promise<void> {
     disposeSamplePlayer();
     output = volume;
+    fxInput = new Gain(1);
+    fxInput.connect(volume);
     await Promise.all(
         Object.entries(baseUrls).map(
             ([stringNumber, url]) =>
@@ -45,7 +50,35 @@ export function disposeSamplePlayer(): void {
         delete buffers[Number(k)];
     });
     Object.keys(lastVoice).forEach((k) => delete lastVoice[Number(k)]);
+    fxNodes.forEach((n) => n.dispose());
+    fxNodes = [];
+    fxInput?.dispose();
+    fxInput = null;
     output = null;
+}
+
+// Brzmienie: czyste albo przester z prostym symulatorem kolumny (filtry obcinające skraje pasma).
+// gain 0–100 to siła przesteru; głośność po przesterze jest wyrównywana, żeby nie był dużo głośniejszy.
+export function setTone(tone: SongTone | undefined): void {
+    if (!fxInput || !output) return;
+    fxInput.disconnect();
+    fxNodes.forEach((n) => n.dispose());
+    fxNodes = [];
+    const type = tone?.type ?? 'clean';
+    if (type === 'clean') {
+        fxInput.connect(output);
+        return;
+    }
+    const g = Math.min(100, Math.max(0, tone?.gain ?? 50)) / 100;
+    const metal = type === 'distortion';
+    const drive = new Gain(metal ? 2 + 6 * g : 1 + 2.5 * g);
+    const distortion = new Distortion({ distortion: metal ? 0.55 + 0.4 * g : 0.15 + 0.35 * g, oversample: '4x' });
+    const lowCut = new Filter(metal ? 90 : 70, 'highpass');
+    const mid = new Filter({ type: 'peaking', frequency: 900, Q: 0.9, gain: metal ? -4 : 0 });
+    const highCut = new Filter({ type: 'lowpass', frequency: metal ? 4800 : 6000, rolloff: -24 });
+    const level = new Gain(metal ? 0.42 - 0.12 * g : 0.75 - 0.2 * g);
+    fxInput.chain(drive, distortion, lowCut, mid, highCut, level, output);
+    fxNodes = [drive, distortion, lowCut, mid, highCut, level];
 }
 
 let clickSynth: MembraneSynth | null = null;
@@ -83,7 +116,8 @@ export function playNote(
     opts: NoteOptions = {},
 ) {
     const buffer = buffers[stringNumber];
-    if (!buffer || !buffer.loaded || !output) return;
+    if (!buffer || !buffer.loaded || !output || !fxInput) return;
+    const destination = fxInput;
     const t = time ?? now();
     const { technique, bend = 2 } = opts;
     const legato =
@@ -110,9 +144,9 @@ export function playNote(
     let filter: Filter | null = null;
     if (technique === 'mute' || technique === 'dead') {
         filter = new Filter(technique === 'dead' ? 1400 : 750, 'lowpass');
-        source.chain(filter, gain, output);
+        source.chain(filter, gain, destination);
     } else {
-        source.chain(gain, output);
+        source.chain(gain, destination);
     }
 
     // Obwiednia: szybkie wejście, a po czasie trwania wybrzmienie.

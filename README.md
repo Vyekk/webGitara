@@ -136,6 +136,7 @@ Zmiany w strukturze bazy są w `backend/migrations/` (pliki uruchamia się po ko
 
 - `001_konta_sesje_email.sql`: wylogowywanie innych urządzeń po zmianie hasła i zmiana adresu e-mail
 - `002_prywatne_utwory.sql`: prywatne utwory (import z Rocksmitha); backend dodaje tę kolumnę sam przy starcie
+- `003_brzmienie.sql`: brzmienie gitary w utworze (czyste, crunch, przester); backend dodaje kolumny sam przy starcie
 
 # Produkcja w Dockerze
 

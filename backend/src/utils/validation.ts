@@ -12,6 +12,9 @@ export const BPM_MAX = 300;
 export const MAX_STEPS = 2000;
 export const MAX_FRET = 24;
 export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n'];
+export type SongTone = { type: 'clean' | 'crunch' | 'distortion'; gain: number };
+export const TONE_TYPES: SongTone['type'][] = ['clean', 'crunch', 'distortion'];
+
 export const TECHNIQUES: Technique[] = [
     'hammer',
     'pull',
@@ -100,7 +103,7 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
 
 export const parseSongInput = (
     body: Record<string, unknown>,
-): { song?: { title: string; bpm: number; tablature: Tablature }; error?: string } => {
+): { song?: { title: string; bpm: number; tablature: Tablature; tone: SongTone }; error?: string } => {
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     if (!title) return { error: 'Podaj tytuł utworu' };
     if (title.length > TITLE_MAX) return { error: `Tytuł może mieć najwyżej ${TITLE_MAX} znaków` };
@@ -111,5 +114,10 @@ export const parseSongInput = (
     const { tablature, error } = parseTablature(body.tablature);
     if (error || !tablature) return { error: error || 'Nieprawidłowa tabulatura' };
 
-    return { song: { title, bpm, tablature } };
+    // Brzmienie gitary (czyste / crunch / przester) i siła przesteru 0–100; brak = czyste.
+    const rawTone = (body.tone ?? {}) as Record<string, unknown>;
+    const type = TONE_TYPES.includes(rawTone.type as SongTone['type']) ? (rawTone.type as SongTone['type']) : 'clean';
+    const gain = isInt(rawTone.gain, 0, 100) ? rawTone.gain : 50;
+
+    return { song: { title, bpm, tablature, tone: { type, gain } } };
 };

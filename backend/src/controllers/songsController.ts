@@ -153,6 +153,7 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
             deleted_by_idUser: song.deleted_by_idUser || null,
             comments: formattedComments,
             isPrivate: Boolean(song.is_private),
+            tone: { type: song.tone_type || 'clean', gain: Number(song.tone_gain ?? 50) },
         };
 
         res.json(formattedSong);
@@ -202,7 +203,7 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
         res.status(400).json({ error });
         return;
     }
-    const { title, bpm: default_bpm, tablature } = song;
+    const { title, bpm: default_bpm, tablature, tone } = song;
     const isPrivate = req.body.isPrivate === true;
 
     try {
@@ -213,8 +214,8 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
         }
         const idSong = uuidv4();
         await db.query(
-            'INSERT INTO songs (idSong, idUser, title, default_bpm, tablature, average_rating, is_private) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [idSong, idUser, title, default_bpm, JSON.stringify(tablature), 0.0, isPrivate ? 1 : 0],
+            'INSERT INTO songs (idSong, idUser, title, default_bpm, tablature, average_rating, is_private, tone_type, tone_gain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [idSong, idUser, title, default_bpm, JSON.stringify(tablature), 0.0, isPrivate ? 1 : 0, tone.type, tone.gain],
         );
         res.status(201).json({ idSong });
     } catch (err) {
@@ -232,7 +233,7 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
         res.status(400).json({ error });
         return;
     }
-    const { title, bpm: default_bpm, tablature } = song;
+    const { title, bpm: default_bpm, tablature, tone } = song;
     try {
         const [currentRows]: any = await db.query('SELECT * FROM songs WHERE idSong = ?', [id]);
         if (!currentRows.length) {
@@ -281,8 +282,9 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
             [idHistory, id, newVersion, currentSong.tablature, req.user?.idUser || null],
         );
 
-        let query = 'UPDATE songs SET title = ?, default_bpm = ?, tablature = ?, updated_at = CURRENT_TIMESTAMP';
-        const params: any[] = [title, default_bpm, JSON.stringify(tablature)];
+        let query =
+            'UPDATE songs SET title = ?, default_bpm = ?, tablature = ?, tone_type = ?, tone_gain = ?, updated_at = CURRENT_TIMESTAMP';
+        const params: any[] = [title, default_bpm, JSON.stringify(tablature), tone.type, tone.gain];
         if (typeof deleted_by_idUser !== 'undefined') {
             query += ', deleted_by_idUser = ?';
             params.push(null);

@@ -189,7 +189,9 @@ CREATE TABLE `songs` (
   `tablature` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
   `deleted_by_idUser` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
   `average_rating` decimal(3,2) NOT NULL,
-  `is_private` tinyint(1) NOT NULL DEFAULT 0
+  `is_private` tinyint(1) NOT NULL DEFAULT 0,
+  `tone_type` varchar(16) NOT NULL DEFAULT 'clean',
+  `tone_gain` tinyint NOT NULL DEFAULT 50
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

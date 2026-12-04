@@ -13,7 +13,7 @@ import { usePlayer } from 'player/usePlayer';
 import { Context } from 'views/PlayView/PlayView';
 import { formatCell, parseCell } from 'player/music';
 import { parseRocksmithXml, RocksmithImportError } from 'utils/rocksmithImport';
-import { Technique } from 'types';
+import { SongTone, Technique, ToneType } from 'types';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons';
 import { ModalContext } from 'components/Modal/ModalContext';
@@ -68,6 +68,8 @@ const TablatureEditorView = () => {
     const [numberOfTablatureLines, setNumberOfTablatureLines] = useState(1);
     const [newSongTitle, setNewSongTitle] = useState('');
     const [newSongBpm, setNewSongBpm] = useState(120);
+    // Brzmienie gitary w utworze (czyste / crunch / przester) i siła przesteru.
+    const [tone, setToneState] = useState<SongTone>({ type: 'clean', gain: 50 });
     const [selectedChord, setSelectedChord] = useState<string>('A');
     const [insertChordPositions, setInsertChordPositions] = useState<ChordPosition[]>([]);
     const [activeColumn, setActiveColumn] = useState<TablatureActiveLineColumn | null>(null);
@@ -128,7 +130,7 @@ const TablatureEditorView = () => {
     // Odsłuch: gramy migawkę tabulatury z chwili kliknięcia, żeby edycja w trakcie nie przerywała grania.
     const [preview, setPreview] = useState<{ tablature: Tablature; positions: TabPosition[] } | null>(null);
     const [pendingPlay, setPendingPlay] = useState(false);
-    const player = usePlayer(preview?.tablature ?? null, newSongBpm);
+    const player = usePlayer(preview?.tablature ?? null, newSongBpm, tone);
     const playingPosition = player.isPlaying && preview ? preview.positions[player.currentStep] : undefined;
 
     useEffect(() => {
@@ -239,6 +241,7 @@ const TablatureEditorView = () => {
 
             setSong(foundSong);
             setNewSongBpm(foundSong.bpm);
+            setToneState(foundSong.tone ?? { type: 'clean', gain: 50 });
             setNewSongTitle(foundSong.songTitle);
         });
         return () => {
@@ -267,6 +270,7 @@ const TablatureEditorView = () => {
         setSong(null);
         setNewSongTitle('');
         setNewSongBpm(120);
+        setToneState({ type: 'clean', gain: 50 });
         setFormData({});
         setFullFormData({});
         setFormDataDuration({});
@@ -366,6 +370,7 @@ const TablatureEditorView = () => {
                 idUser: user.idUser,
                 title: newSongTitle,
                 default_bpm: newSongBpm,
+                tone,
                 tablature,
             };
         } else if (importedPrivate) {
@@ -373,6 +378,7 @@ const TablatureEditorView = () => {
                 idUser: user.idUser,
                 title: newSongTitle,
                 default_bpm: newSongBpm,
+                tone,
                 tablature,
                 isPrivate: true,
             };
@@ -381,6 +387,7 @@ const TablatureEditorView = () => {
                 idUser: user.idUser,
                 title: newSongTitle,
                 default_bpm: newSongBpm,
+                tone,
                 tablature,
             };
         }
@@ -493,6 +500,33 @@ const TablatureEditorView = () => {
                             onChange={handleBpmChange}
                         />
                     </div>
+                    <div className={styles.inputWrapper}>
+                        <label htmlFor="toneType">Brzmienie gitary</label>
+                        <select
+                            id="toneType"
+                            value={tone.type}
+                            onChange={(e) => setToneState((t) => ({ ...t, type: e.target.value as ToneType }))}
+                        >
+                            <option value="clean">Czyste</option>
+                            <option value="crunch">Crunch (lekki przester)</option>
+                            <option value="distortion">Przester (metal)</option>
+                        </select>
+                    </div>
+                    {tone.type !== 'clean' && (
+                        <div className={styles.inputWrapper}>
+                            <label htmlFor="toneGain">Siła przesteru: {tone.gain}%</label>
+                            <input
+                                id="toneGain"
+                                type="range"
+                                min={0}
+                                max={100}
+                                step={5}
+                                value={tone.gain}
+                                className={styles.range}
+                                onChange={(e) => setToneState((t) => ({ ...t, gain: Number(e.target.value) }))}
+                            />
+                        </div>
+                    )}
                     <div className={styles.inputWrapper}>
                         <label htmlFor="version">Wersja</label>
                         <select id="version" value={selectedVersion} onChange={handleVersionChange} disabled={!song}>
