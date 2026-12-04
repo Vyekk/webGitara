@@ -209,9 +209,12 @@ export function playNote(
     let duration = Math.max(0.05, durationSec);
     let level = opts.velocity ?? 1;
     if (legato) level *= 0.8;
+    // Palm mute: dłoń gasi strunę, ale atak kostki zostaje. Dźwięk nie jest ucinany, tylko bardzo szybko
+    // wygasa (szybciej przy krótkich nutach, np. w galopie); całość trwa najwyżej ok. 0,35 s.
+    const muteDecay = technique === 'mute' ? Math.min(0.09, Math.max(0.04, durationSec * 0.25)) * (0.85 + Math.random() * 0.3) : 0;
     if (technique === 'mute') {
-        duration = Math.min(duration, 0.16);
-        level *= 0.9;
+        duration = Math.min(duration, 0.35);
+        level *= 0.95;
     }
     if (technique === 'dead') {
         duration = 0.035;
@@ -222,8 +225,17 @@ export function playNote(
     const source = new ToneBufferSource(buffer);
     const gain = new Gain(0);
     let filter: Filter | null = null;
-    if (technique === 'mute' || technique === 'dead') {
-        filter = new Filter(technique === 'dead' ? 1200 : 900, 'lowpass');
+    let thump: Filter | null = null;
+    if (technique === 'mute') {
+        // Filtr startuje otwarty (słychać jasny atak kostki) i w ok. 35 ms zamyka się do ~450 Hz;
+        // lekki rezonans i podbicie ok. 150 Hz dają niski „kopniak”, który przez przester brzmi jak „czug”.
+        filter = new Filter({ type: 'lowpass', frequency: 4500, Q: 1.4 });
+        filter.frequency.setValueAtTime(4500, t);
+        filter.frequency.exponentialRampToValueAtTime(380 + Math.random() * 140, t + 0.035);
+        thump = new Filter({ type: 'peaking', frequency: 150, Q: 1.1, gain: 5 });
+        source.chain(filter, thump, gain, fxInput);
+    } else if (technique === 'dead') {
+        filter = new Filter(1200, 'lowpass');
         source.chain(filter, gain, fxInput);
     } else {
         source.chain(gain, fxInput);
@@ -232,6 +244,7 @@ export function playNote(
     // Obwiednia: szybkie wejście, a po czasie trwania wybrzmienie.
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(level, t + (legato ? 0.012 : 0.003));
+    if (muteDecay) gain.gain.setTargetAtTime(0, t + 0.012, muteDecay);
     gain.gain.setTargetAtTime(0, t + duration, RELEASE / 4);
 
     // Wysokość dźwięku w czasie: punkty (czas, półtony względem docelowego dźwięku), potem ewentualne vibrato.
@@ -282,6 +295,7 @@ export function playNote(
         source.dispose();
         gain.dispose();
         filter?.dispose();
+        thump?.dispose();
     };
     source.start(t, legato ? LEGATO_OFFSET : 0);
     source.stop(t + duration + RELEASE * 2);
