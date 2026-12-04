@@ -96,7 +96,10 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     fret: n.guitarFret,
                     open,
                     cross: open && (n.technique === 'mute' || n.technique === 'dead'),
-                    mark: n.technique && n.technique !== 'dead' && !(open && n.technique === 'mute') ? techniqueMark(n) : '',
+                    mark:
+                        n.technique && n.technique !== 'dead' && !(open && n.technique === 'mute')
+                            ? techniqueMark(n)
+                            : '',
                     label: open ? '' : label(n.guitarString, n.guitarFret),
                     index: open ? openStrings.indexOf(n) : sameFret.indexOf(n),
                     count: open ? openStrings.length : Math.max(1, sameFret.length),
