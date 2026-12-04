@@ -58,6 +58,12 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
     const ref = useRef<HTMLDivElement>(null);
     const svgRef = useRef<SVGSVGElement>(null);
     const base = starts[currentStep] ?? 0;
+    // Zestaw rysowanych nut przeliczamy co CHUNK kroków, a nie przy każdym dźwięku:
+    // przeliczanie i przerysowanie przy każdej nucie gubiło klatki animacji (nuty „przycinały się”).
+    const CHUNK = 16;
+    const anchor = currentStep - (currentStep % CHUNK);
+    const baseRef = useRef(base);
+    baseRef.current = base;
     const windowTicks = Math.max(3 * PPQ, Math.min(12 * PPQ, Math.round(((WINDOW_SECONDS * bpm) / 60) * PPQ)));
 
     // Dla każdego kroku i struny: poprzednia nuta na tej strunie (początek ścieżek slide i legato).
@@ -96,9 +102,11 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
         const last = Math.min(steps.length - 1, loopEnd ?? steps.length - 1);
         // Następny początek w tej samej kolumnie (próg) i dla pustych strun, żeby kapsuły się nie nakładały.
         const nextInColumn = new Map<string, number>();
-        let end = currentStep;
-        while (end <= last && starts[end] - base <= windowTicks + PPQ) end++;
-        for (let i = Math.min(end, last); i >= currentStep; i--) {
+        // Od początku paczki do momentu, który będzie widoczny, zanim zacznie się następna paczka.
+        const endTick = (starts[Math.min(anchor + CHUNK, steps.length - 1)] ?? 0) + windowTicks + PPQ;
+        let end = anchor;
+        while (end <= last && starts[end] <= endTick) end++;
+        for (let i = Math.min(end, last); i >= anchor; i--) {
             const played = playableNotes(steps[i]);
             const duration = Math.round(stepDurationQuarters(steps[i]) * PPQ);
             played.forEach((n, k) => {
@@ -149,14 +157,16 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
             });
         }
         return { notes: out, connectors: links };
-    }, [steps, starts, currentStep, loopEnd, base, windowTicks, labelMode, previousOnString]);
+    }, [steps, starts, anchor, loopEnd, windowTicks, labelMode, previousOnString]);
 
     // Delikatne linie taktów (co 4 ćwierćnuty), żeby było widać rytm bez zaśmiecania pasa.
     const beats = useMemo(() => {
         const bar = 4 * PPQ;
-        const first = Math.ceil(base / bar);
-        return Array.from({ length: Math.ceil(windowTicks / bar) + 2 }, (_, k) => (first + k) * bar);
-    }, [base, windowTicks]);
+        const from = starts[anchor] ?? 0;
+        const to = (starts[Math.min(anchor + CHUNK, steps.length - 1)] ?? from) + windowTicks;
+        const first = Math.ceil(from / bar);
+        return Array.from({ length: Math.ceil((to - from) / bar) + 2 }, (_, k) => (first + k) * bar);
+    }, [starts, anchor, steps.length, windowTicks]);
 
     // Pozycje liczymy z zegara odtwarzacza w każdej klatce, więc obraz nie rozjeżdża się z dźwiękiem.
     useEffect(() => {
@@ -166,7 +176,7 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
             if (el) {
                 const transport = getTransport();
                 const running = isPlaying && transport.state === 'started';
-                const now = running ? transport.getTicksAtTime(immediate()) : base;
+                const now = running ? transport.getTicksAtTime(immediate()) : baseRef.current;
                 const height = el.clientHeight;
                 const scale = height / windowTicks;
                 el.querySelectorAll<HTMLElement>('[data-start]').forEach((node) => {
@@ -217,10 +227,13 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
             cancelAnimationFrame(frame);
             window.removeEventListener('resize', onResize);
         };
-    }, [isPlaying, base, notes, connectors, beats, windowTicks]);
+        // Przy odtwarzaniu pętla klatek działa bez przerwy; przy pauzie przerysowujemy po zmianie kroku.
+    }, [isPlaying, isPlaying ? 0 : base, notes, connectors, beats, windowTicks]);
 
-    return (
-        <div ref={ref} className={styles.highway} style={{ gridTemplateColumns: columns }} aria-hidden="true">
+    // Elementy pasa tworzymy tylko przy zmianie paczki nut, a nie przy każdym kroku.
+    const content = useMemo(
+        () => (
+            <>
             {columns.split(' ').map((_, c) => (
                 <span key={`lane-${c}`} data-lane className={styles.lane} style={{ gridColumn: c + 1 }} />
             ))}
@@ -299,6 +312,14 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     ]
                 ),
             )}
+            </>
+        ),
+        [notes, connectors, beats, columns],
+    );
+
+    return (
+        <div ref={ref} className={styles.highway} style={{ gridTemplateColumns: columns }} aria-hidden="true">
+            {content}
         </div>
     );
 };
