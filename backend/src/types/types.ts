@@ -1,3 +1,7 @@
+// Techniki gry zapisane przy nucie. Legato (hammer, pull, slide) dotyczy przejścia
+// z poprzedniej nuty na tej samej strunie do tej nuty.
+export type Technique = 'hammer' | 'pull' | 'slideUp' | 'slideDown' | 'bend' | 'release' | 'vibrato' | 'mute' | 'dead';
+
 export type TabNote =
     | {
           rest: true;
@@ -10,6 +14,9 @@ export type TabNote =
           duration: string;
           guitarString: number;
           guitarFret: number;
+          technique?: Technique;
+          // Podciągnięcie / puszczenie: o ile półtonów (1 = pół tonu, 2 = cały ton, 3 = półtora tonu).
+          bend?: number;
       };
 
 export type Step = TabNote[];

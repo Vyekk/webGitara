@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Tablature } from 'types';
-import { STRINGS, playableNotes, stringColor } from 'player/music';
+import { STRINGS, formatCell, playableNotes, stringColor } from 'player/music';
 import { LoopRange } from 'player/usePlayer';
 import styles from './TabStrip.module.scss';
 
@@ -71,7 +71,7 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop, thinStringOnTop 
                                         className={styles.slot}
                                         style={n ? { color: stringColor(s.number) } : undefined}
                                     >
-                                        {n ? n.guitarFret : ''}
+                                        {n ? formatCell(n) : ''}
                                     </span>
                                 );
                             })}

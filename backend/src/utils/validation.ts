@@ -1,4 +1,4 @@
-import { Tablature, TabNote } from '../types/types';
+import { Tablature, TabNote, Technique } from '../types/types';
 
 export const USERNAME_MIN = 4;
 export const USERNAME_MAX = 32; // users.username varchar(32)
@@ -12,6 +12,17 @@ export const BPM_MAX = 300;
 export const MAX_STEPS = 2000;
 export const MAX_FRET = 24;
 export const DURATIONS = ['1n', '2n', '4n', '8n', '16n', '32n', '64n'];
+export const TECHNIQUES: Technique[] = [
+    'hammer',
+    'pull',
+    'slideUp',
+    'slideDown',
+    'bend',
+    'release',
+    'vibrato',
+    'mute',
+    'dead',
+];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[\p{L}\p{N}_.-]+$/u;
@@ -57,7 +68,7 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
         const cleanStep: TabNote[] = [];
         for (const note of step) {
             if (typeof note !== 'object' || note === null) return { error: 'Nieprawidłowa nuta w tabulaturze' };
-            const { duration, rest, guitarString, guitarFret } = note as Record<string, unknown>;
+            const { duration, rest, guitarString, guitarFret, technique, bend } = note as Record<string, unknown>;
             if (typeof duration !== 'string' || !DURATIONS.includes(duration)) {
                 return { error: 'Nieprawidłowa długość nuty' };
             }
@@ -68,7 +79,17 @@ export const parseTablature = (value: unknown): { tablature?: Tablature; error?:
             if (!isInt(guitarString, 1, 6) || !isInt(guitarFret, 0, MAX_FRET)) {
                 return { error: 'Nieprawidłowa struna albo próg w tabulaturze' };
             }
-            cleanStep.push({ duration, guitarString, guitarFret });
+            const clean: Extract<TabNote, { guitarString: number }> = { duration, guitarString, guitarFret };
+            if (technique !== undefined && technique !== null) {
+                if (typeof technique !== 'string' || !TECHNIQUES.includes(technique as Technique)) {
+                    return { error: 'Nieznana technika gry w tabulaturze' };
+                }
+                clean.technique = technique as Technique;
+                if (technique === 'bend' || technique === 'release') {
+                    clean.bend = isInt(bend, 1, 3) ? bend : 2;
+                }
+            }
+            cleanStep.push(clean);
             notesCount++;
         }
         tablature.push(cleanStep);

@@ -1,7 +1,7 @@
 import { CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { getTransport, immediate } from 'tone';
 import { Tablature } from 'types';
-import { noteName, playableNotes, PPQ, stepDurationQuarters, stringColor } from 'player/music';
+import { noteName, playableNotes, PPQ, stepDurationQuarters, stringColor, techniqueMark } from 'player/music';
 import { LabelMode } from 'components/GuitarNeck/GuitarNeck';
 import styles from './NoteHighway.module.scss';
 
@@ -34,6 +34,8 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, columns, 
             length: number;
             string: number;
             fret: number;
+            mark: string;
+            dead: boolean;
             index: number;
             count: number;
         }[] = [];
@@ -50,6 +52,8 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, columns, 
                     length,
                     string: n.guitarString,
                     fret: n.guitarFret,
+                    mark: n.technique && n.technique !== 'dead' ? techniqueMark(n) : '',
+                    dead: n.technique === 'dead',
                     index: sameFret.indexOf(n),
                     count: sameFret.length,
                 });
@@ -123,7 +127,8 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, columns, 
                         } as CSSProperties
                     }
                 >
-                    {label(n.string, n.fret)}
+                    {n.dead ? 'x' : label(n.string, n.fret)}
+                    {n.mark && <i className={styles.mark}>{n.mark}</i>}
                 </span>
             ))}
         </div>

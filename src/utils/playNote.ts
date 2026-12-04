@@ -1,13 +1,5 @@
-import { Frequency, MembraneSynth, Sampler, Volume } from 'tone';
-
-const tuning: Record<number, number> = {
-    1: 64, // E4
-    2: 59, // B3
-    3: 55, // G3
-    4: 50, // D3
-    5: 45, // A2
-    6: 40, // E2
-};
+import { Filter, Gain, MembraneSynth, ToneAudioBuffer, ToneBufferSource, Volume, now } from 'tone';
+import { Technique } from 'types';
 
 const baseUrls: Record<number, string> = {
     1: '/samples/e1.mp3',
@@ -18,35 +10,42 @@ const baseUrls: Record<number, string> = {
     6: '/samples/e6.mp3',
 };
 
-let samplers: Record<number, Sampler> = {};
+// Własne „głosy” zamiast Tone.Sampler: każda struna ma jedną próbkę, a wysokość dźwięku
+// to prędkość jej odtwarzania. Dzięki temu można ją płynnie zmieniać w trakcie dźwięku
+// (podciąganie, slide, vibrato). Struna gra jeden dźwięk naraz: nowa nuta ucisza poprzednią.
+const buffers: Record<number, ToneAudioBuffer> = {};
+let output: Volume | null = null;
+type Voice = { gain: Gain };
+const lastVoice: Record<number, Voice | undefined> = {};
 
-// Tworzy samplery dla 6 strun i czeka, aż wszystkie próbki się wczytają.
-// Wcześniej funkcja kończyła się od razu, więc pierwsze kliknięcie „Odtwórz” mogło nie zagrać.
+const RELEASE = 0.25;
+// Przy legato pomijamy początek próbki, żeby nie było słychać szarpnięcia.
+const LEGATO_OFFSET = 0.05;
+
+const rate = (semitones: number) => Math.pow(2, semitones / 12);
+
+// Wczytuje próbki 6 strun i czeka, aż wszystkie będą gotowe.
 export async function setupSamplePlayer(volume: Volume): Promise<void> {
     disposeSamplePlayer();
-    const created: Record<number, Sampler> = {};
-    samplers = created;
-
-    const loads = Object.entries(baseUrls).map(
-        ([stringNumber, url]) =>
-            new Promise<void>((resolve, reject) => {
-                const note = Frequency(tuning[Number(stringNumber)], 'midi').toNote();
-                created[Number(stringNumber)] = new Sampler({
-                    urls: { [note]: url },
-                    release: 1,
-                    onload: () => resolve(),
-                    onerror: (error) => reject(error),
-                }).connect(volume);
-            }),
+    output = volume;
+    await Promise.all(
+        Object.entries(baseUrls).map(
+            ([stringNumber, url]) =>
+                new Promise<void>((resolve, reject) => {
+                    buffers[Number(stringNumber)] = new ToneAudioBuffer(url, () => resolve(), reject);
+                }),
+        ),
     );
-
-    await Promise.all(loads);
 }
 
-// Zwalnia samplery (wywoływane przy wyjściu z widoku gitary), żeby nie zostawały w pamięci.
+// Zwalnia próbki (przy wyjściu z widoku), żeby nie zostawały w pamięci.
 export function disposeSamplePlayer(): void {
-    Object.values(samplers).forEach((sampler) => sampler.dispose());
-    samplers = {};
+    Object.keys(buffers).forEach((k) => {
+        buffers[Number(k)].dispose();
+        delete buffers[Number(k)];
+    });
+    Object.keys(lastVoice).forEach((k) => delete lastVoice[Number(k)]);
+    output = null;
 }
 
 let clickSynth: MembraneSynth | null = null;
@@ -68,13 +67,90 @@ export function disposeClick() {
     clickSynth = null;
 }
 
-export function playNote(stringNumber: number, fret: number, durationSec: number, time?: number) {
-    const baseMidi = tuning[stringNumber];
-    if (baseMidi === undefined) return;
+export type NoteOptions = {
+    technique?: Technique;
+    // Podciągnięcie w półtonach (1, 2, 3).
+    bend?: number;
+    // Próg, na którym ta struna grała poprzednio (start slide'u).
+    fromFret?: number;
+};
 
-    const sampler = samplers[stringNumber];
-    if (!sampler || !sampler.loaded) return;
+export function playNote(stringNumber: number, fret: number, durationSec: number, time?: number, opts: NoteOptions = {}) {
+    const buffer = buffers[stringNumber];
+    if (!buffer || !buffer.loaded || !output) return;
+    const t = time ?? now();
+    const { technique, bend = 2 } = opts;
+    const legato = technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
 
-    const note = Frequency(baseMidi + fret, 'midi').toNote();
-    sampler.triggerAttackRelease(note, durationSec, time);
+    // Struna gra jeden dźwięk: wyciszamy poprzedni na tej strunie.
+    const previous = lastVoice[stringNumber];
+    if (previous) previous.gain.gain.setTargetAtTime(0, t, legato ? 0.006 : 0.012);
+
+    let duration = Math.max(0.05, durationSec);
+    let level = 1;
+    if (legato) level = 0.75;
+    if (technique === 'mute') {
+        duration = Math.min(duration, 0.2);
+        level = 0.85;
+    }
+    if (technique === 'dead') {
+        duration = 0.04;
+        level = 0.7;
+    }
+
+    const source = new ToneBufferSource(buffer);
+    const gain = new Gain(0);
+    let filter: Filter | null = null;
+    if (technique === 'mute' || technique === 'dead') {
+        filter = new Filter(technique === 'dead' ? 1400 : 750, 'lowpass');
+        source.chain(filter, gain, output);
+    } else {
+        source.chain(gain, output);
+    }
+
+    // Obwiednia: szybkie wejście, a po czasie trwania wybrzmienie.
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(level, t + (legato ? 0.012 : 0.004));
+    gain.gain.setTargetAtTime(0, t + duration, RELEASE / 4);
+
+    // Wysokość dźwięku w czasie.
+    const pr = source.playbackRate;
+    const target = rate(fret);
+    if (technique === 'slideUp' || technique === 'slideDown') {
+        const from = opts.fromFret ?? (technique === 'slideUp' ? Math.max(0, fret - 2) : fret + 2);
+        pr.setValueAtTime(rate(from), t);
+        pr.exponentialRampToValueAtTime(target, t + Math.min(0.15, duration * 0.5));
+    } else if (technique === 'bend') {
+        const startBend = t + Math.min(0.06, duration * 0.15);
+        pr.setValueAtTime(target, t);
+        pr.setValueAtTime(target, startBend);
+        pr.linearRampToValueAtTime(rate(fret + bend), startBend + Math.min(0.25, duration * 0.45));
+    } else if (technique === 'release') {
+        const startRelease = t + Math.min(0.08, duration * 0.2);
+        pr.setValueAtTime(rate(fret + bend), t);
+        pr.setValueAtTime(rate(fret + bend), startRelease);
+        pr.linearRampToValueAtTime(target, startRelease + Math.min(0.2, duration * 0.4));
+    } else if (technique === 'vibrato') {
+        // Falowanie ±0,3 półtonu, ok. 5,5 razy na sekundę, po krótkim wejściu.
+        pr.setValueAtTime(target, t);
+        const steps = Math.min(240, Math.ceil(duration * 40));
+        for (let k = 1; k <= steps; k++) {
+            const tk = t + 0.12 + (k / 40);
+            if (tk > t + duration) break;
+            pr.linearRampToValueAtTime(target * rate(0.3 * Math.sin(2 * Math.PI * 5.5 * (k / 40))), tk);
+        }
+    } else {
+        pr.setValueAtTime(target, t);
+    }
+
+    const voice: Voice = { gain };
+    lastVoice[stringNumber] = voice;
+    source.onended = () => {
+        if (lastVoice[stringNumber] === voice) delete lastVoice[stringNumber];
+        source.dispose();
+        gain.dispose();
+        filter?.dispose();
+    };
+    source.start(t, legato ? LEGATO_OFFSET : 0);
+    source.stop(t + duration + RELEASE * 2);
 }

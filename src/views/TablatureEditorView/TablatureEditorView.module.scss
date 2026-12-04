@@ -206,3 +206,20 @@
 .listenStop {
     background: #2c3142;
 }
+
+.techButton {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 10px;
+    border: 1px solid #2c3142;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:hover {
+        background: #1a1d28;
+    }
+}

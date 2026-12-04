@@ -11,6 +11,8 @@ import { ChordPosition } from 'types';
 import { convertFormDataToTablature, convertFormDataWithPositions, TabPosition } from 'utils/tablatureConverters';
 import { usePlayer } from 'player/usePlayer';
 import { Context } from 'views/PlayView/PlayView';
+import { formatCell, parseCell } from 'player/music';
+import { Technique } from 'types';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons';
 import { ModalContext } from 'components/Modal/ModalContext';
@@ -43,6 +45,21 @@ const CHORD_NAMES = [
     'Fm#',
     'Gm',
     'Gm#',
+];
+
+// Przyciski technik: kod, podpis na przycisku i podpowiedź.
+const TECHNIQUE_BUTTONS: { technique: Technique; bend?: number; label: string; hint: string }[] = [
+    { technique: 'hammer', label: 'h', hint: 'Hammer-on z poprzedniej nuty na tej strunie (wpisz h7)' },
+    { technique: 'pull', label: 'p', hint: 'Pull-off z poprzedniej nuty na tej strunie (wpisz p5)' },
+    { technique: 'slideUp', label: '/', hint: 'Slide w górę z poprzedniej nuty (wpisz /7)' },
+    { technique: 'slideDown', label: '\\', hint: 'Slide w dół z poprzedniej nuty (wpisz \\5)' },
+    { technique: 'bend', bend: 1, label: '↑½', hint: 'Podciągnij o pół tonu (wpisz 7b1)' },
+    { technique: 'bend', bend: 2, label: '↑1', hint: 'Podciągnij o cały ton (wpisz 7b)' },
+    { technique: 'bend', bend: 3, label: '↑1½', hint: 'Podciągnij o półtora tonu (wpisz 7b3)' },
+    { technique: 'release', bend: 2, label: '↓', hint: 'Puść podciągnięcie o cały ton (wpisz 7r)' },
+    { technique: 'vibrato', label: '~', hint: 'Vibrato (wpisz 7~)' },
+    { technique: 'mute', label: 'PM', hint: 'Palm mute, przytłumienie dłonią (wpisz 7m)' },
+    { technique: 'dead', label: 'x', hint: 'Stłumiona struna bez wysokości (wpisz x)' },
 ];
 
 const TablatureEditorView = () => {
@@ -84,6 +101,34 @@ const TablatureEditorView = () => {
         setPendingPlay(false);
         player.play();
     }, [pendingPlay, preview, player.steps, player.currentStep, player.play]);
+
+    // Nakłada technikę na klikniętą nutę (drugie kliknięcie tej samej techniki ją zdejmuje).
+    const handleTechnique = (technique: Technique, bend?: number) => {
+        const line = activeColumn?.tablatureLineNumber;
+        const column = activeColumn?.tablatureColumnNumber;
+        const string = activeColumn?.tablatureString;
+        if (!line || !column || !string) {
+            setErrorMessage({ message: 'Kliknij najpierw dźwięk w tabulaturze, a potem wybierz technikę.' });
+            return;
+        }
+        const key = `string-${string}-column-${column}-line-${line}`;
+        const current = parseCell(formData[key]);
+        if (!current && technique !== 'dead') {
+            setErrorMessage({ message: 'W tej komórce nie ma dźwięku. Wpisz najpierw numer progu.' });
+            return;
+        }
+        const same = current?.technique === technique && (current?.bend ?? undefined) === bend;
+        const value = formatCell({
+            guitarFret: current?.fret ?? 0,
+            technique: same ? undefined : technique,
+            bend: same ? undefined : bend,
+        });
+        setFormData((prev) => ({ ...prev, [key]: value }));
+        const durationKey = `duration-${line}-${column}`;
+        if (!formDataDuration[durationKey]) {
+            setFormDataDuration((prev) => ({ ...prev, [durationKey]: '♩' }));
+        }
+    };
 
     const handlePreview = () => {
         if (player.isPlaying) {
@@ -489,6 +534,22 @@ const TablatureEditorView = () => {
                             Wyczyść kolumnę
                         </button>
                     </div>
+                    <div className={styles.toolGroup} role="group" aria-label="Techniki">
+                        <span className={styles.toolLabel}>Technika</span>
+                        {TECHNIQUE_BUTTONS.map((b) => (
+                            <button
+                                key={`${b.technique}-${b.bend ?? ''}`}
+                                type="button"
+                                className={styles.techButton}
+                                title={b.hint}
+                                aria-label={b.hint}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => handleTechnique(b.technique, b.bend)}
+                            >
+                                {b.label}
+                            </button>
+                        ))}
+                    </div>
                     <div className={`${styles.toolGroup} ${styles.listen}`}>
                         <button
                             type="button"
@@ -501,7 +562,8 @@ const TablatureEditorView = () => {
                         </button>
                         <span className={styles.toolLabel}>{newSongBpm} BPM</span>
                     </div>
-                    <p className={styles.toolHint}>Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie.</p>
+                    <p className={styles.toolHint}>Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie. Techniki
+                        możesz też wpisać w komórce jak w tabach: h7, p5, /7, 7b, 7r, 7~, 7m, x.</p>
                 </section>
 
                 <div className={styles.lines}>

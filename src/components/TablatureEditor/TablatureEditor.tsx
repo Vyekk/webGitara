@@ -2,6 +2,7 @@ import styles from 'components/TablatureEditor/TablatureEditor.module.scss';
 import { useEffect } from 'react';
 import { ChordPosition } from 'types';
 import { TablatureActiveLineColumn } from 'types';
+import { CELL_PATTERN, NUMBER_OF_FRETS } from 'player/music';
 
 interface TablatureEditorProps {
     numberOfStrings: number;
@@ -127,9 +128,11 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
         const stringIndex = e.target.dataset.string;
         const tabColumnIndex = e.target.dataset.tabcolumn;
         const key = `string-${stringIndex}-column-${tabColumnIndex}-line-${tablatureLineIndex}`;
-        const value = e.target.value;
+        const value = e.target.value.toLowerCase();
 
-        const isValid = value === '' || (/^\d{1,2}$/.test(value) && +value >= 0 && +value <= 24);
+        // Próg 0–24, opcjonalnie z techniką jak w tabulaturach: h7, p5, /7, \5, 7b, 7b1, 7r, 7~, 7m, x.
+        const digits = value.match(/\d+/);
+        const isValid = value === '' || (CELL_PATTERN.test(value) && (!digits || +digits[0] <= NUMBER_OF_FRETS));
         if (!isValid) return;
         insertDefaultDuration();
         setFormData((prev) => ({
@@ -143,6 +146,7 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
         setActiveColumn({
             tablatureLineNumber: tablatureLineIndex,
             tablatureColumnNumber: e.target.dataset.tabcolumn ?? null,
+            tablatureString: e.target.dataset.string ? Number(e.target.dataset.string) : null,
         });
     };
 
@@ -214,8 +218,17 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                             }-line-${tablatureLineIndex}`
                                         ] === '|'
                                     }
-                                    maxLength={2}
-                                    aria-label="Tablature input"
+                                    maxLength={4}
+                                    data-long={
+                                        (
+                                            formData[
+                                                `string-${numberOfStrings - stringIndex}-column-${
+                                                    tabColumnIndex + 1
+                                                }-line-${tablatureLineIndex}`
+                                            ] || ''
+                                        ).length > 2 || undefined
+                                    }
+                                    aria-label={`Struna ${numberOfStrings - stringIndex}, kolumna ${tabColumnIndex + 1}`}
                                     onFocus={handleTablatureInputClick}
                                 ></input>
                             </div>

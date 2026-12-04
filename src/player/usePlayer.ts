@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getDraw, getTransport, now, start as startAudio, Volume } from 'tone';
 import { Tablature } from 'types';
 import { setupSamplePlayer, disposeSamplePlayer, playNote, playClick, disposeClick } from 'utils/playNote';
-import { buildTimeline, playableNotes, PPQ, stepDurationQuarters } from './music';
+import { buildTimeline, playableNotes, PPQ, previousFrets, stepDurationQuarters } from './music';
 
 export const BPM_MIN = 30;
 export const BPM_MAX = 300;
@@ -42,6 +42,8 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
 
     const steps = useMemo(() => tablature ?? [], [tablature]);
     const timeline = useMemo(() => buildTimeline(steps), [steps]);
+    // Poprzedni próg na każdej strunie przed danym krokiem (start slide'ów).
+    const before = useMemo(() => previousFrets(steps), [steps]);
     const lastStep = Math.max(0, steps.length - 1);
 
     // Dźwięk: samplery strun i głośność; sprzątanie przy wyjściu z widoku.
@@ -91,7 +93,13 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
         steps.forEach((step, index) => {
             transport.schedule((time) => {
                 const seconds = (stepDurationQuarters(step) * 60) / bpmRef.current;
-                playableNotes(step).forEach((n) => playNote(n.guitarString, n.guitarFret, seconds, time));
+                playableNotes(step).forEach((n) =>
+                    playNote(n.guitarString, n.guitarFret, seconds, time, {
+                        technique: n.technique,
+                        bend: n.bend,
+                        fromFret: before[index]?.[n.guitarString],
+                    }),
+                );
                 const range = loopRef.current;
                 if (range && index === range.start) {
                     // Trener tempa: po każdym pełnym przejściu pętli szybciej, aż do celu.
@@ -117,7 +125,7 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
                 setCurrentStep(lastStep);
             }, time);
         }, `${timeline.totalTicks}i`);
-    }, [steps, timeline, lastStep]);
+    }, [steps, timeline, lastStep, before]);
 
     // Pętla A–B na osi czasu.
     useEffect(() => {
@@ -206,10 +214,16 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number) {
             if (step && isReady) {
                 await startAudio();
                 const seconds = (stepDurationQuarters(step) * 60) / bpmRef.current;
-                playableNotes(step).forEach((n) => playNote(n.guitarString, n.guitarFret, seconds));
+                playableNotes(step).forEach((n) =>
+                    playNote(n.guitarString, n.guitarFret, seconds, undefined, {
+                        technique: n.technique,
+                        bend: n.bend,
+                        fromFret: before[target]?.[n.guitarString],
+                    }),
+                );
             }
         },
-        [lastStep, stop, timeline, steps, isReady],
+        [lastStep, stop, timeline, steps, isReady, before],
     );
 
     const setBpm = useCallback((value: number) => setBpmState(clampBpm(value)), []);

@@ -1,7 +1,7 @@
 import { CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { TabNote } from 'types';
 import NoteHighway from 'components/NoteHighway/NoteHighway';
-import { NUMBER_OF_FRETS, STRINGS, noteName, playableNotes, stringColor } from 'player/music';
+import { NUMBER_OF_FRETS, STRINGS, noteName, playableNotes, stringColor, techniqueMark, techniqueName } from 'player/music';
 import styles from './GuitarNeck.module.scss';
 
 export type LabelMode = 'note' | 'fret' | 'none';
@@ -116,7 +116,7 @@ const GuitarNeck = ({
                               (n) =>
                                   `${noteName(n.guitarString, n.guitarFret)} na strunie ${n.guitarString}, próg ${
                                       n.guitarFret
-                                  }`,
+                                  }${n.technique ? `, ${techniqueName(n)}` : ''}`,
                           )
                           .join('; ')}`
                     : 'Gryf: pauza'
@@ -188,7 +188,10 @@ const GuitarNeck = ({
                                                 )} 20%, transparent), 0 0 26px ${stringColor(s.number)}`,
                                             }}
                                         >
-                                            {label(s.number, f)}
+                                            {cur.technique === 'dead' ? 'x' : label(s.number, f)}
+                                            {cur.technique && cur.technique !== 'dead' && (
+                                                <i className={styles.tech}>{techniqueMark(cur)}</i>
+                                            )}
                                         </span>
                                     )}
                                     {!cur && nxt && (
@@ -196,7 +199,10 @@ const GuitarNeck = ({
                                             className={styles.next}
                                             style={{ borderColor: stringColor(s.number), color: stringColor(s.number) }}
                                         >
-                                            {label(s.number, f)}
+                                            {nxt.technique === 'dead' ? 'x' : label(s.number, f)}
+                                            {nxt.technique && nxt.technique !== 'dead' && (
+                                                <i className={styles.tech}>{techniqueMark(nxt)}</i>
+                                            )}
                                         </span>
                                     )}
                                 </div>

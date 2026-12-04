@@ -1,5 +1,6 @@
 import { getDurationValueFromSymbol, getSymbolFromDurationValue } from 'utils/durationMapper';
 import { TabNote, Tablature } from 'types';
+import { formatCell, parseCell } from 'player/music';
 
 type FormDataMap = Record<string, string>;
 
@@ -29,8 +30,9 @@ export const convertFormDataWithPositions = (
         const parsed = parseFormDataKey(key);
         if (!parsed) continue;
         const { stringIndex, columnIndex, lineIndex } = parsed;
-        const fret = formData[key];
-        if (fret === '' || fret === '|') continue;
+        // Komórka: numer progu, opcjonalnie z techniką (h7, 7b, x...). Kreska taktowa i puste pola pomijamy.
+        const cell = parseCell(formData[key]);
+        if (!cell) continue;
         const durationKey = `duration-${lineIndex}-${columnIndex}`;
         const durationSymbol = formDataDuration[durationKey];
         const duration = durationSymbol ? getDurationValueFromSymbol(durationSymbol) ?? durationSymbol : '4n';
@@ -46,8 +48,10 @@ export const convertFormDataWithPositions = (
         }
         notesArr.push({
             guitarString: stringIndex,
-            guitarFret: parseInt(fret),
+            guitarFret: cell.fret,
             duration,
+            ...(cell.technique ? { technique: cell.technique } : {}),
+            ...(cell.bend ? { bend: cell.bend } : {}),
         });
     }
 
@@ -100,7 +104,7 @@ export const convertTablatureToFormData = (
             const line = `line-${lineNumber}`;
             if (!('rest' in note && note.rest)) {
                 const key = `string-${note.guitarString}-${col}-${line}`;
-                const value = `${note.guitarFret}`;
+                const value = formatCell(note as Extract<TabNote, { guitarString: number }>);
                 formData[key] = value;
             }
             const durationSymbol = getSymbolFromDurationValue(note.duration);
