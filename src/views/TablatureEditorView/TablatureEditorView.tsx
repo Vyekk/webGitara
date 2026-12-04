@@ -574,11 +574,16 @@ const TablatureEditorView = () => {
                     {!song && (
                         <div className={`${styles.inputWrapper} ${styles.rocksmith}`}>
                             <label htmlFor="importRocksmith">Import z Rocksmitha (plik XML partii)</label>
-                            <Input type="file" id="importRocksmith" accept=".xml,text/xml" onChange={handleRocksmithImport} />
+                            <Input
+                                type="file"
+                                id="importRocksmith"
+                                accept=".xml,text/xml"
+                                onChange={handleRocksmithImport}
+                            />
                             <p className={styles.importHint}>
                                 Rozpakuj plik .psarc w Rocksmith Custom Song Toolkit (zakładka Packer/Unpacker, zaznacz
-                                „SNG to XML”, potem Unpack) i wybierz plik z folderu songs/arr, np. ..._lead.xml.
-                                Plik zostaje na Twoim komputerze, a utwór zapisze się jako prywatny.
+                                „SNG to XML”, potem Unpack) i wybierz plik z folderu songs/arr, np. ..._lead.xml. Plik
+                                zostaje na Twoim komputerze, a utwór zapisze się jako prywatny.
                             </p>
                         </div>
                     )}

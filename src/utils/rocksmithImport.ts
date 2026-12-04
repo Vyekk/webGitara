@@ -85,7 +85,9 @@ export function parseRocksmithXml(xml: string): RocksmithImport {
     const arrangement = text(xml, 'arrangement') || 'Lead';
     const properties = attrs(xml.match(/<arrangementProperties[^>]*>/)?.[0] ?? '');
     if (/bass/i.test(arrangement) || properties.pathBass === '1') {
-        throw new RocksmithImportError('To partia basowa. webGitara obsługuje gitarę 6-strunową: wybierz plik lead albo rhythm.');
+        throw new RocksmithImportError(
+            'To partia basowa. webGitara obsługuje gitarę 6-strunową: wybierz plik lead albo rhythm.',
+        );
     }
     if (/vocal|showlight/i.test(arrangement) || /<vocals[\s>]/.test(xml)) {
         throw new RocksmithImportError('Ten plik nie zawiera nut gitary. Wybierz plik lead albo rhythm.');
@@ -141,7 +143,9 @@ export function parseRocksmithXml(xml: string): RocksmithImport {
         num(attrs(m[0]).maxDifficulty),
     );
     const iterations = [
-        ...(xml.match(/<phraseIterations[\s\S]*?<\/phraseIterations>/)?.[0] ?? '').matchAll(/<phraseIteration\s[^>]*>/g),
+        ...(xml.match(/<phraseIterations[\s\S]*?<\/phraseIterations>/)?.[0] ?? '').matchAll(
+            /<phraseIteration\s[^>]*>/g,
+        ),
     ].map((m) => {
         const a = attrs(m[0]);
         return { time: num(a.time), phraseId: num(a.phraseId) };
@@ -331,7 +335,8 @@ export function parseRocksmithXml(xml: string): RocksmithImport {
                 'webGitara gra na razie w E standard, więc niektóre dźwięki zabrzmią inaczej niż w oryginale.',
         );
     }
-    if (capo > 0) warnings.push(`Utwór gra się z kapodastrem na ${capo}. progu. Progi są zapisane względem kapodastra.`);
+    if (capo > 0)
+        warnings.push(`Utwór gra się z kapodastrem na ${capo}. progu. Progi są zapisane względem kapodastra.`);
     if (tooHigh > 0) warnings.push(`Pominięto ${tooHigh} nut powyżej 24. progu.`);
     if (collisions > 0) {
         warnings.push(
