@@ -14,7 +14,14 @@ export type PlayerPrefs = {
 };
 
 const KEY = 'webgitara:player-prefs';
-const DEFAULTS: PlayerPrefs = { showTab: false, showHighway: true, labelMode: 'note', metronome: false, countIn: true, toneOverride: 'song' };
+const DEFAULTS: PlayerPrefs = {
+    showTab: false,
+    showHighway: true,
+    labelMode: 'note',
+    metronome: false,
+    countIn: true,
+    toneOverride: 'song',
+};
 
 const read = (): PlayerPrefs => {
     try {

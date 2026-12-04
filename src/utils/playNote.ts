@@ -1,4 +1,14 @@
-import { Distortion, Filter, Gain, MembraneSynth, ToneAudioBuffer, ToneBufferSource, ToneAudioNode, Volume, now } from 'tone';
+import {
+    Distortion,
+    Filter,
+    Gain,
+    MembraneSynth,
+    ToneAudioBuffer,
+    ToneBufferSource,
+    ToneAudioNode,
+    Volume,
+    now,
+} from 'tone';
 import { SongTone, Technique } from 'types';
 
 const baseUrls: Record<number, string> = {
