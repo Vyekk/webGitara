@@ -23,15 +23,11 @@
     grid-column: 2 / -1;
     align-self: end;
     height: 0;
-    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
     will-change: transform;
 }
 
-.bar {
-    border-top: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-// Ścieżki slide (ciągłe) i hammer-on / pull-off (przerywane) między nutami.
+// Ścieżki slide'ów między nutami.
 .paths {
     position: absolute;
     inset: 0;
@@ -51,12 +47,6 @@
 .slidePath {
     stroke-width: 3px;
     opacity: 0.55;
-}
-
-.legatoPath {
-    stroke-width: 2px;
-    stroke-dasharray: 4 4;
-    opacity: 0.5;
 }
 
 // Nuta na progu: mała kostka w chwili uderzenia (stała wysokość, niższa tylko przy gęstych nutach).

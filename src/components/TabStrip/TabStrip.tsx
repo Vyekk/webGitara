@@ -37,11 +37,6 @@ const TabStrip = ({ steps, current, loop, onSeek, onSelectLoop, thinStringOnTop 
                 ))}
             </div>
             <div ref={scrollerRef} className={styles.scroller}>
-                <div className={styles.lines} aria-hidden="true">
-                    {strings.map((s) => (
-                        <span key={s.number} />
-                    ))}
-                </div>
                 {steps.map((step, i) => {
                     const notes = playableNotes(step);
                     const inLoop = loop && i >= loop.start && i <= loop.end;

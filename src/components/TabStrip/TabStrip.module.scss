@@ -22,24 +22,19 @@
     display: flex;
     overflow-x: auto;
     padding: 10px 40% 10px 8px;
+    // Linie strun jako tło przewijane razem z treścią, więc ciągną się przez całą tabulaturę.
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 10.5px,
+        var(--line) 10.5px 11.5px,
+        transparent 11.5px 22px
+    );
+    background-size: 100% 132px;
+    background-position: 0 10px;
+    background-repeat: repeat-x;
+    background-attachment: local;
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
-}
-
-.lines {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 10px;
-    display: grid;
-    grid-template-rows: repeat(6, 22px);
-    pointer-events: none;
-
-    span {
-        align-self: center;
-        height: 1px;
-        background: var(--line);
-    }
 }
 
 .column {

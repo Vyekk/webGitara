@@ -128,7 +128,7 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                     zone: open ? handZone(i) : [n.guitarFret, n.guitarFret],
                 });
                 const isSlide = n.technique === 'slideUp' || n.technique === 'slideDown';
-                if (isSlide || n.technique === 'hammer' || n.technique === 'pull') {
+                if (isSlide) {
                     const prev = previousOnString[i]?.[n.guitarString];
                     if (prev) {
                         links.push({
@@ -151,10 +151,11 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
         return { notes: out, connectors: links };
     }, [steps, starts, currentStep, loopEnd, base, windowTicks, labelMode, previousOnString]);
 
-    // Linie ćwierćnut (mocniejsze na początku taktu), żeby było widać, za ile trzeba zagrać.
+    // Delikatne linie taktów (co 4 ćwierćnuty), żeby było widać rytm bez zaśmiecania pasa.
     const beats = useMemo(() => {
-        const first = Math.ceil(base / PPQ);
-        return Array.from({ length: Math.ceil(windowTicks / PPQ) + 2 }, (_, k) => (first + k) * PPQ);
+        const bar = 4 * PPQ;
+        const first = Math.ceil(base / bar);
+        return Array.from({ length: Math.ceil(windowTicks / bar) + 2 }, (_, k) => (first + k) * bar);
     }, [base, windowTicks]);
 
     // Pozycje liczymy z zegara odtwarzacza w każdej klatce, więc obraz nie rozjeżdża się z dźwiękiem.
@@ -227,7 +228,7 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                 <span
                     key={`beat-${tick}`}
                     data-start={tick}
-                    className={`${styles.beat} ${tick % (4 * PPQ) === 0 ? styles.bar : ''}`}
+                    className={styles.beat}
                 />
             ))}
             <svg ref={svgRef} className={styles.paths}>
@@ -238,7 +239,7 @@ const NoteHighway = ({ steps, starts, currentStep, isPlaying, loopEnd, bpm, colu
                         data-to={c.toStart}
                         data-from-fret={c.fromFret}
                         data-to-fret={c.toFret}
-                        className={c.slide ? styles.slidePath : styles.legatoPath}
+                        className={styles.slidePath}
                         style={{ stroke: stringColor(c.string) }}
                     />
                 ))}
