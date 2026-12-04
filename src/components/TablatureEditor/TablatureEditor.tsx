@@ -145,7 +145,12 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
     // lewo/prawo po kolumnach (na końcu linii do sąsiedniej linii), góra/dół po strunach.
     const COLUMNS = 50;
     const handleTablatureKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) {
+        if (
+            !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey
+        ) {
             return;
         }
         let string = Number(e.currentTarget.dataset.string);
