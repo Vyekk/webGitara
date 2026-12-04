@@ -171,6 +171,17 @@ export const getAllSongs = async (req: Request, res: Response): Promise<void> =>
     res.json(songs.map((song) => toSongSummary(song, ratingsBySong, commentsCount)));
 };
 
+// Tytuły w bibliotece są unikalne (bez względu na wielkość liter; porównanie robi kolacja MySQL).
+// Utwory w koszu nie blokują nowego tytułu, ale przy przywracaniu sprawdzamy konflikt jeszcze raz.
+const TITLE_TAKEN = 'W bibliotece jest już utwór o takim tytule. Wybierz inny tytuł.';
+const isTitleTaken = async (title: string, exceptId?: string): Promise<boolean> => {
+    const [rows]: DbQueryResult<any> = await db.query(
+        'SELECT idSong FROM songs WHERE title = ? AND deleted_by_idUser IS NULL AND idSong <> ? LIMIT 1',
+        [title, exceptId ?? ''],
+    );
+    return rows.length > 0;
+};
+
 export const createSong = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
         res.status(401).json({ error: 'Unauthorized' });
@@ -185,6 +196,10 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
     const { title, bpm: default_bpm, tablature } = song;
 
     try {
+        if (await isTitleTaken(title)) {
+            res.status(409).json({ error: TITLE_TAKEN });
+            return;
+        }
         const idSong = uuidv4();
         await db.query(
             'INSERT INTO songs (idSong, idUser, title, default_bpm, tablature, average_rating) VALUES (?, ?, ?, ?, ?, ?)',
@@ -214,6 +229,13 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
             return;
         }
         const currentSong = currentRows[0];
+
+        // Sprawdzamy tylko przy zmianie tytułu, żeby stare duplikaty dało się dalej edytować.
+        const titleChanged = String(currentSong.title).trim().toLowerCase() !== title.toLowerCase();
+        if (titleChanged && (await isTitleTaken(title, id))) {
+            res.status(409).json({ error: TITLE_TAKEN });
+            return;
+        }
 
         const privileged = isPrivileged(req.user);
         if (currentSong.idUser !== req.user?.idUser && !privileged) {
@@ -590,11 +612,17 @@ export const dismissSongReports = async (req: Request, res: Response): Promise<v
 
 export const restoreSong = async (req: Request, res: Response): Promise<void> => {
     const [rows]: DbQueryResult<any> = await db.query(
-        'SELECT idUser FROM songs WHERE idSong = ? AND deleted_by_idUser IS NOT NULL',
+        'SELECT idUser, title FROM songs WHERE idSong = ? AND deleted_by_idUser IS NOT NULL',
         [req.params.id],
     );
     if (!rows.length) {
         res.status(404).json({ error: 'Utworu nie ma w koszu' });
+        return;
+    }
+    if (await isTitleTaken(rows[0].title, req.params.id)) {
+        res.status(409).json({
+            error: 'Nie można przywrócić: w bibliotece jest już utwór o tym tytule. Zmień tytuł jednego z nich.',
+        });
         return;
     }
     await db.query('UPDATE songs SET deleted_by_idUser = NULL, updated_at = CURRENT_TIMESTAMP WHERE idSong = ?', [

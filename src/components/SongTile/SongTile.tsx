@@ -74,7 +74,10 @@ const SongTile = ({ song }: SongTileProps) => {
         deleteSong(song.idSong).catch(() => showError('Nie udało się usunąć utworu.'));
     };
 
-    const handleRestore = () => restoreSong(song.idSong).catch(() => showError('Nie udało się przywrócić utworu.'));
+    const handleRestore = () =>
+        restoreSong(song.idSong).catch((e: unknown) =>
+            showError(e instanceof Error ? e.message : 'Nie udało się przywrócić utworu.'),
+        );
 
     const handleDismissReports = () => {
         const question = `Uznać zgłoszenia utworu „${song.songTitle}” za bezpodstawne? Utwór zostanie.`;

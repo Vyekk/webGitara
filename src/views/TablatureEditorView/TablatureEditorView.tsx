@@ -303,7 +303,9 @@ const TablatureEditorView = () => {
                 setInfoMessage({ message: 'Pomyślnie stworzono utwór' });
             }
         } catch (error) {
-            setErrorMessage({ message: 'Coś poszło nie tak podczas zapisu utworu.' });
+            setErrorMessage({
+                message: error instanceof Error ? error.message : 'Coś poszło nie tak podczas zapisu utworu.',
+            });
         }
     };
 
