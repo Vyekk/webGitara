@@ -141,7 +141,42 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
         }));
     };
 
+    // Strzałki przechodzą między komórkami tak, jak widać je na ekranie:
+    // lewo/prawo po kolumnach (na końcu linii do sąsiedniej linii), góra/dół po strunach.
+    const COLUMNS = 50;
+    const handleTablatureKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) {
+            return;
+        }
+        let string = Number(e.currentTarget.dataset.string);
+        let column = Number(e.currentTarget.dataset.tabcolumn);
+        let line = tablatureLineIndex;
+        // Struna wyżej na ekranie: przy cienkiej strunie na górze to mniejszy numer struny.
+        const up = isReversed ? 1 : -1;
+        if (e.key === 'ArrowUp') string += up;
+        if (e.key === 'ArrowDown') string -= up;
+        if (e.key === 'ArrowLeft') column -= 1;
+        if (e.key === 'ArrowRight') column += 1;
+        if (column < 1) {
+            line -= 1;
+            column = COLUMNS;
+        }
+        if (column > COLUMNS) {
+            line += 1;
+            column = 1;
+        }
+        if (string < 1 || string > numberOfStrings) return;
+        const target = document.querySelector<HTMLInputElement>(
+            `input[data-line="${line}"][data-string="${string}"][data-tabcolumn="${column}"]`,
+        );
+        if (!target) return;
+        e.preventDefault();
+        target.focus();
+    };
+
     const handleTablatureInputClick = (e: React.FocusEvent<HTMLInputElement>) => {
+        // Zaznaczamy zawartość, żeby nowa wartość od razu zastąpiła starą.
+        e.target.select();
         e.preventDefault();
         setActiveColumn({
             tablatureLineNumber: tablatureLineIndex,
@@ -232,6 +267,8 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                         tabColumnIndex + 1
                                     }`}
                                     onFocus={handleTablatureInputClick}
+                                    onKeyDown={handleTablatureKeyDown}
+                                    data-line={tablatureLineIndex}
                                 ></input>
                             </div>
                         ))}
