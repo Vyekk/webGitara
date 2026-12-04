@@ -228,6 +228,11 @@ const TablatureEditorView = () => {
 
     // Pełny utwór (z tabulaturą) pobieramy po id z adresu. Zależność od `songs` sprawia,
     // że po zapisie (odświeżenie listy) edytor wczytuje zapisaną wersję.
+    // Zmiana strony (inny utwór albo nowy) zatrzymuje odsłuch.
+    useEffect(() => {
+        player.stop();
+    }, [location.pathname]);
+
     useEffect(() => {
         songReset();
         const songId = location.pathname.match(/\/edit\/([^/]+)$/)?.[1];
@@ -402,14 +407,17 @@ const TablatureEditorView = () => {
             };
         }
 
+        // Odsłuch zatrzymujemy przy zapisie (edytor wczyta zapisaną wersję).
+        player.stop();
         try {
             if (song) {
                 await updateSong(newSongBackend);
-                setInfoMessage({ message: 'Pomyślnie zmodyfikowano utwór' });
-                songReset();
+                setInfoMessage({ message: 'Zapisano zmiany w utworze.' });
             } else {
-                await addSong(newSongBackend);
-                setInfoMessage({ message: 'Pomyślnie stworzono utwór' });
+                const idSong = await addSong(newSongBackend);
+                setInfoMessage({ message: 'Utwór zapisany. Możesz dalej go edytować.' });
+                // Dalsza praca to edycja zapisanego utworu (kolejny zapis go zaktualizuje, nie utworzy nowego).
+                navigate(`/play/edit/${idSong}`, { replace: true });
             }
         } catch (error) {
             setErrorMessage({

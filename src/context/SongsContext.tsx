@@ -21,7 +21,7 @@ type SongsContextType = {
     refreshSongs: () => Promise<void>;
     deleteSong: (id: string) => Promise<void>;
     getDeletedSongs: () => SongSummary[];
-    addSong: (newSong: SongBackendDto) => Promise<void>;
+    addSong: (newSong: SongBackendDto) => Promise<string>;
     updateSong: (updatedSong: SongBackendDto) => Promise<void>;
     getTopRated?: () => Promise<SongSummary[]>;
     addCommentToSong: (songId: string, comment: Comment) => Promise<void>;
@@ -102,8 +102,9 @@ export const SongsProvider = ({ children }: { children: React.ReactNode }) => {
             throw new Error('Nie możesz dodać utworu w imieniu innego użytkownika.');
         }
 
-        await songsService.addSong(newSong);
+        const idSong = await songsService.addSong(newSong);
         await refreshSongs();
+        return idSong;
     };
 
     const updateSong = async (updatedSong: SongBackendDto) => {

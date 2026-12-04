@@ -40,9 +40,13 @@ export class SongsService {
         }
     }
 
-    async addSong(newSong: any): Promise<void> {
+    // Zwraca id nowego utworu.
+    async addSong(newSong: any): Promise<string> {
         try {
-            await axios.post(`${API_URL}/api/songs`, newSong, { withCredentials: true });
+            const response = await axios.post<{ idSong: string }>(`${API_URL}/api/songs`, newSong, {
+                withCredentials: true,
+            });
+            return response.data.idSong;
         } catch (error) {
             throw serverError(error, 'Nie udało się zapisać utworu.');
         }
