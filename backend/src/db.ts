@@ -7,3 +7,15 @@ export const db = mysql.createPool({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
 });
+
+// Uzupełnia strukturę bazy przy starcie, jeśli brakuje kolumn z nowszych wersji
+// (to samo co backend/migrations, ale bez ręcznego uruchamiania na bazie lokalnej).
+export async function ensureSchema(): Promise<void> {
+    const [rows]: any = await db.query(
+        "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'songs' AND COLUMN_NAME = 'is_private'",
+    );
+    if (Number(rows[0]?.n) === 0) {
+        await db.query('ALTER TABLE songs ADD COLUMN is_private TINYINT(1) NOT NULL DEFAULT 0');
+        console.log('Dodano kolumnę songs.is_private (prywatne utwory).');
+    }
+}

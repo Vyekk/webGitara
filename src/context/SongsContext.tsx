@@ -9,6 +9,7 @@ type SongBackendDto = {
     title: string;
     default_bpm: number;
     tablature: any;
+    isPrivate?: boolean;
 };
 
 type SongHistoryVersion = { version_number: number; edited_at: string };

@@ -144,3 +144,13 @@
     color: var(--brand-soft);
     font-weight: 600;
 }
+
+.private {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(91, 150, 255, 0.12);
+    color: #b9d0ff;
+    font-size: 13px;
+    font-weight: 600;
+}

@@ -33,6 +33,8 @@ export type Song = {
     deleted_by_idUser?: string | null;
     tablature: Tablature;
     bpm: number;
+    // Prywatny utwór (np. import z Rocksmitha): widzi go tylko właściciel, nie trafia do biblioteki.
+    isPrivate?: boolean;
 };
 
 export type ChordPosition = {

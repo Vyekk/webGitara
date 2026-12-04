@@ -36,7 +36,13 @@ async function loadRatingsAndCommentCounts(songIds: string[]) {
     return { ratingsBySong, commentsCount };
 }
 
-const SONG_SUMMARY_COLUMNS = `s.idSong, s.title, s.idUser, s.default_bpm, s.deleted_by_idUser, u.username`;
+const SONG_SUMMARY_COLUMNS = `s.idSong, s.title, s.idUser, s.default_bpm, s.deleted_by_idUser, s.is_private, u.username`;
+
+// Prywatne utwory widzi tylko właściciel (także administrator ich nie widzi).
+const VISIBLE = '(s.is_private = 0 OR s.idUser = ?)';
+const canSee = (song: { is_private?: number; idUser: string }, user?: { idUser: string }) =>
+    !song.is_private || song.idUser === user?.idUser;
+const PRIVATE_NO_SOCIAL = 'Prywatnych utworów nie można oceniać ani komentować.';
 
 // Lista utworów bez tabulatur i treści komentarzy: pełny utwór pobiera GET /api/songs/:id.
 const toSongSummary = (
@@ -53,16 +59,17 @@ const toSongSummary = (
     bpm: song.default_bpm,
     deleted_by_idUser: song.deleted_by_idUser || null,
     commentsCount: commentsCount.get(song.idSong) || 0,
+    isPrivate: Boolean(song.is_private),
 });
 
 export const downloadTablature = async (req: Request, res: ExpressResponse): Promise<void> => {
     const { id } = req.params;
     try {
         const [rows]: DbQueryResult<any> = await db.query(
-            'SELECT title, tablature, deleted_by_idUser FROM songs WHERE idSong = ?',
+            'SELECT title, tablature, deleted_by_idUser, is_private, idUser FROM songs WHERE idSong = ?',
             [id],
         );
-        if (!rows.length || (rows[0].deleted_by_idUser && !isPrivileged(req.user))) {
+        if (!rows.length || (rows[0].deleted_by_idUser && !isPrivileged(req.user)) || !canSee(rows[0], req.user)) {
             res.status(404).json({ error: 'Song not found' });
             return;
         }
@@ -102,7 +109,7 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
         }
 
         const song = rows[0];
-        if (song.deleted_by_idUser && !isPrivileged(req.user)) {
+        if ((song.deleted_by_idUser && !isPrivileged(req.user)) || !canSee(song, req.user)) {
             res.status(404).json({ error: 'Song not found' });
             return;
         }
@@ -145,6 +152,7 @@ export const getSongById = async (req: Request, res: Response): Promise<void> =>
             bpm: song.default_bpm,
             deleted_by_idUser: song.deleted_by_idUser || null,
             comments: formattedComments,
+            isPrivate: Boolean(song.is_private),
         };
 
         res.json(formattedSong);
@@ -164,8 +172,9 @@ export const getAllSongs = async (req: Request, res: Response): Promise<void> =>
     const [songs]: DbQueryResult<any> = await db.query(
         `SELECT ${SONG_SUMMARY_COLUMNS}
          FROM songs s LEFT JOIN users u ON u.idUser = s.idUser
-         WHERE s.deleted_by_idUser ${includeDeleted ? 'IS NOT NULL' : 'IS NULL'}
+         WHERE s.deleted_by_idUser ${includeDeleted ? 'IS NOT NULL' : 'IS NULL'} AND ${VISIBLE}
          ORDER BY s.created_at DESC`,
+        [req.user?.idUser ?? ''],
     );
     const { ratingsBySong, commentsCount } = await loadRatingsAndCommentCounts(songs.map((s) => s.idSong));
     res.json(songs.map((song) => toSongSummary(song, ratingsBySong, commentsCount)));
@@ -176,7 +185,7 @@ export const getAllSongs = async (req: Request, res: Response): Promise<void> =>
 const TITLE_TAKEN = 'W bibliotece jest już utwór o takim tytule. Wybierz inny tytuł.';
 const isTitleTaken = async (title: string, exceptId?: string): Promise<boolean> => {
     const [rows]: DbQueryResult<any> = await db.query(
-        'SELECT idSong FROM songs WHERE title = ? AND deleted_by_idUser IS NULL AND idSong <> ? LIMIT 1',
+        'SELECT idSong FROM songs WHERE title = ? AND deleted_by_idUser IS NULL AND is_private = 0 AND idSong <> ? LIMIT 1',
         [title, exceptId ?? ''],
     );
     return rows.length > 0;
@@ -194,16 +203,18 @@ export const createSong = async (req: Request, res: Response): Promise<void> => 
         return;
     }
     const { title, bpm: default_bpm, tablature } = song;
+    const isPrivate = req.body.isPrivate === true;
 
     try {
-        if (await isTitleTaken(title)) {
+        // Unikalność tytułów dotyczy publicznej biblioteki; prywatne utwory jej nie blokują.
+        if (!isPrivate && (await isTitleTaken(title))) {
             res.status(409).json({ error: TITLE_TAKEN });
             return;
         }
         const idSong = uuidv4();
         await db.query(
-            'INSERT INTO songs (idSong, idUser, title, default_bpm, tablature, average_rating) VALUES (?, ?, ?, ?, ?, ?)',
-            [idSong, idUser, title, default_bpm, JSON.stringify(tablature), 0.0],
+            'INSERT INTO songs (idSong, idUser, title, default_bpm, tablature, average_rating, is_private) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [idSong, idUser, title, default_bpm, JSON.stringify(tablature), 0.0, isPrivate ? 1 : 0],
         );
         res.status(201).json({ idSong });
     } catch (err) {
@@ -231,8 +242,12 @@ export const updateSong = async (req: Request, res: Response): Promise<void> => 
         const currentSong = currentRows[0];
 
         // Sprawdzamy tylko przy zmianie tytułu, żeby stare duplikaty dało się dalej edytować.
+        if (!canSee(currentSong, req.user)) {
+            res.status(404).json({ error: 'Song not found' });
+            return;
+        }
         const titleChanged = String(currentSong.title).trim().toLowerCase() !== title.toLowerCase();
-        if (titleChanged && (await isTitleTaken(title, id))) {
+        if (!currentSong.is_private && titleChanged && (await isTitleTaken(title, id))) {
             res.status(409).json({ error: TITLE_TAKEN });
             return;
         }
@@ -343,11 +358,15 @@ export const addCommentToSong = async (req: Request, res: Response): Promise<voi
 
     try {
         const [songRows]: DbQueryResult<any> = await db.query(
-            'SELECT idSong FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
+            'SELECT idSong, is_private FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
             [songId],
         );
         if (!songRows.length) {
             res.status(404).json({ error: 'Song not found' });
+            return;
+        }
+        if (songRows[0].is_private) {
+            res.status(403).json({ error: PRIVATE_NO_SOCIAL });
             return;
         }
 
@@ -422,7 +441,7 @@ export const getTopRatedSongs = async (_req: Request, res: Response): Promise<vo
         FROM songs s
         LEFT JOIN users u ON u.idUser = s.idUser
         LEFT JOIN ratings r ON s.idSong = r.idSong
-        WHERE s.deleted_by_idUser IS NULL
+        WHERE s.deleted_by_idUser IS NULL AND s.is_private = 0
         GROUP BY s.idSong
     `);
 
@@ -499,7 +518,7 @@ export const getLastPlayedSongs = async (req: Request, res: Response) => {
          FROM lastplayedsongs lp
          JOIN songs s ON s.idSong = lp.idSong
          LEFT JOIN users u ON u.idUser = s.idUser
-         WHERE lp.idUser = ? AND s.deleted_by_idUser IS NULL
+         WHERE lp.idUser = ? AND s.deleted_by_idUser IS NULL AND (s.is_private = 0 OR s.idUser = lp.idUser)
          ORDER BY lp.lastPlayed DESC
          LIMIT 3`,
         [idUser],
@@ -524,11 +543,15 @@ export const rateSong = async (req: Request, res: Response): Promise<void> => {
 
     try {
         const [songRows]: DbQueryResult<any> = await db.query(
-            'SELECT idUser FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
+            'SELECT idUser, is_private FROM songs WHERE idSong = ? AND deleted_by_idUser IS NULL',
             [id],
         );
         if (!songRows.length) {
             res.status(404).json({ error: 'Song not found' });
+            return;
+        }
+        if (songRows[0].is_private) {
+            res.status(403).json({ error: PRIVATE_NO_SOCIAL });
             return;
         }
 
@@ -559,6 +582,11 @@ export const rateSong = async (req: Request, res: Response): Promise<void> => {
 export const getSongHistoryVersion = async (req: Request, res: Response): Promise<void> => {
     const { id, version } = req.params;
     try {
+        const [owner]: any = await db.query('SELECT idUser, is_private FROM songs WHERE idSong = ?', [id]);
+        if (owner.length && !canSee(owner[0], req.user)) {
+            res.status(404).json({ error: 'History version not found' });
+            return;
+        }
         const [rows]: any = await db.query('SELECT * FROM songs_history WHERE idSong = ? AND version_number = ?', [
             id,
             version,
@@ -612,14 +640,14 @@ export const dismissSongReports = async (req: Request, res: Response): Promise<v
 
 export const restoreSong = async (req: Request, res: Response): Promise<void> => {
     const [rows]: DbQueryResult<any> = await db.query(
-        'SELECT idUser, title FROM songs WHERE idSong = ? AND deleted_by_idUser IS NOT NULL',
+        'SELECT idUser, title, is_private FROM songs WHERE idSong = ? AND deleted_by_idUser IS NOT NULL',
         [req.params.id],
     );
     if (!rows.length) {
         res.status(404).json({ error: 'Utworu nie ma w koszu' });
         return;
     }
-    if (await isTitleTaken(rows[0].title, req.params.id)) {
+    if (!rows[0].is_private && (await isTitleTaken(rows[0].title, req.params.id))) {
         res.status(409).json({
             error: 'Nie można przywrócić: w bibliotece jest już utwór o tym tytule. Zmień tytuł jednego z nich.',
         });

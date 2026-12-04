@@ -12,6 +12,7 @@ import { convertFormDataToTablature, convertFormDataWithPositions, TabPosition }
 import { usePlayer } from 'player/usePlayer';
 import { Context } from 'views/PlayView/PlayView';
 import { formatCell, parseCell } from 'player/music';
+import { parseRocksmithXml, RocksmithImportError } from 'utils/rocksmithImport';
 import { Technique } from 'types';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlay, faStop } from '@fortawesome/free-solid-svg-icons';
@@ -85,6 +86,44 @@ const TablatureEditorView = () => {
     const [formData, setFormData] = useState<Record<string, string>>({});
     const [formDataDuration, setFormDataDuration] = useState<Record<string, string>>({});
     const { thinStringOnTop } = useContext(Context);
+    // Utwór zaimportowany z Rocksmitha zapisuje się jako prywatny (tylko na koncie użytkownika).
+    const [importedPrivate, setImportedPrivate] = useState(false);
+    const isPrivateSong = importedPrivate || Boolean(song?.isPrivate);
+
+    const handleRocksmithImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+            const result = parseRocksmithXml(await file.text());
+            const { formData: converted, formDataDuration: convertedDuration } = convertTablatureToFormData(
+                result.tablature,
+            );
+            setFormData(converted);
+            setFormDataDuration(convertedDuration);
+            setFullFormData(converted);
+            setFullFormDataDuration(convertedDuration);
+            setNumberOfTablatureLines(Math.max(1, Math.ceil(result.tablature.length / 50)));
+            if (!newSongTitle.trim()) setNewSongTitle(result.title.slice(0, 40));
+            setNewSongBpm(result.bpm);
+            setImportedPrivate(true);
+            setInfoMessage({
+                message: [
+                    `Zaimportowano „${result.title}” (${result.artist}, partia ${result.arrangement}): ` +
+                        `${result.notesCount} dźwięków, tempo ${result.bpm} BPM.`,
+                    'Utwór zapisze się jako prywatny: zobaczysz go tylko Ty, nie trafi do wspólnej biblioteki.',
+                    ...result.warnings,
+                ].join('\n\n'),
+            });
+        } catch (err) {
+            setErrorMessage({
+                message:
+                    err instanceof RocksmithImportError
+                        ? err.message
+                        : 'Nie udało się odczytać pliku. Wybierz plik XML partii (np. ..._lead.xml).',
+            });
+        }
+    };
 
     // Odsłuch: gramy migawkę tabulatury z chwili kliknięcia, żeby edycja w trakcie nie przerywała grania.
     const [preview, setPreview] = useState<{ tablature: Tablature; positions: TabPosition[] } | null>(null);
@@ -329,6 +368,14 @@ const TablatureEditorView = () => {
                 default_bpm: newSongBpm,
                 tablature,
             };
+        } else if (importedPrivate) {
+            newSongBackend = {
+                idUser: user.idUser,
+                title: newSongTitle,
+                default_bpm: newSongBpm,
+                tablature,
+                isPrivate: true,
+            };
         } else {
             newSongBackend = {
                 idUser: user.idUser,
@@ -408,6 +455,11 @@ const TablatureEditorView = () => {
                     Wróć do biblioteki
                 </Link>
                 <h1 className={styles.title}>{song ? `Edycja: ${song.songTitle}` : 'Nowy utwór'}</h1>
+                {isPrivateSong && (
+                    <p className={styles.privateNote}>
+                        Prywatny utwór: widzisz go tylko Ty, nie trafi do wspólnej biblioteki.
+                    </p>
+                )}
             </div>
             <form onSubmit={handleSaveSong} className={styles.form}>
                 <section className={styles.meta} aria-label="Dane utworu">
@@ -485,6 +537,17 @@ const TablatureEditorView = () => {
                             />
                         </div>
                     </div>
+                    {!song && (
+                        <div className={`${styles.inputWrapper} ${styles.rocksmith}`}>
+                            <label htmlFor="importRocksmith">Import z Rocksmitha (plik XML partii)</label>
+                            <Input type="file" id="importRocksmith" accept=".xml,text/xml" onChange={handleRocksmithImport} />
+                            <p className={styles.importHint}>
+                                Rozpakuj plik .psarc w Rocksmith Custom Song Toolkit (zakładka Packer/Unpacker, zaznacz
+                                „SNG to XML”, potem Unpack) i wybierz plik z folderu songs/arr, np. ..._lead.xml.
+                                Plik zostaje na Twoim komputerze, a utwór zapisze się jako prywatny.
+                            </p>
+                        </div>
+                    )}
                 </section>
 
                 <section className={styles.toolbar} aria-label="Narzędzia tabulatury">

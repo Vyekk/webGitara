@@ -2,7 +2,7 @@ import './env';
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import path from 'path';
-import { db } from './db';
+import { db, ensureSchema } from './db';
 import cron from 'node-cron';
 import cookieParser from 'cookie-parser';
 import { securityHeaders } from './middleware/securityHeaders';
@@ -112,6 +112,8 @@ app.use((err: Error & { status?: number }, req: Request, res: Response, next: Ne
     }
     res.status(status).json({ error: status >= 500 ? 'Błąd serwera, spróbuj ponownie później.' : err.message });
 });
+
+ensureSchema().catch((err) => console.error('Nie udało się sprawdzić struktury bazy:', err));
 
 process.on('unhandledRejection', (reason) => {
     console.error('Nieobsłużony błąd (unhandledRejection):', reason);

@@ -188,7 +188,8 @@ CREATE TABLE `songs` (
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `tablature` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
   `deleted_by_idUser` char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
-  `average_rating` decimal(3,2) NOT NULL
+  `average_rating` decimal(3,2) NOT NULL,
+  `is_private` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

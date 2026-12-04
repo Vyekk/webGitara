@@ -135,6 +135,7 @@ Zmiany w strukturze bazy są w `backend/migrations/` (pliki uruchamia się po ko
 Świeża baza utworzona z `m1349_webGitara.sql` ma je już w sobie.
 
 - `001_konta_sesje_email.sql`: wylogowywanie innych urządzeń po zmianie hasła i zmiana adresu e-mail
+- `002_prywatne_utwory.sql`: prywatne utwory (import z Rocksmitha); backend dodaje tę kolumnę sam przy starcie
 
 # Produkcja w Dockerze
 

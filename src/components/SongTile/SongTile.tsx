@@ -113,14 +113,18 @@ const SongTile = ({ song }: SongTileProps) => {
                     )
                 )}
             </div>
-            <Rating song={song} />
+            {song.isPrivate ? (
+                <p className={styles.private}>Prywatny: widzisz go tylko Ty</p>
+            ) : (
+                <Rating song={song} />
+            )}
             <div className={styles.actions}>
                 {!isDeleted && (
                     <button type="button" className={styles.play} onClick={play}>
                         <FontAwesomeIcon icon={faPlay} /> Graj
                     </button>
                 )}
-                {!isDeleted && (
+                {!isDeleted && !song.isPrivate && (
                     <button
                         type="button"
                         className={styles.textIcon}
