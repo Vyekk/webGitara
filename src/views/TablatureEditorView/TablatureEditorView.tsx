@@ -693,10 +693,10 @@ const TablatureEditorView = () => {
                             {player.isPlaying
                                 ? 'Zatrzymaj'
                                 : !player.isReady
-                                  ? 'Wczytuję dźwięki…'
-                                  : activeColumn?.tablatureColumnNumber
-                                    ? 'Odsłuchaj od zaznaczenia'
-                                    : 'Odsłuchaj'}
+                                ? 'Wczytuję dźwięki…'
+                                : activeColumn?.tablatureColumnNumber
+                                ? 'Odsłuchaj od zaznaczenia'
+                                : 'Odsłuchaj'}
                         </button>
                         <span className={styles.toolLabel}>{newSongBpm} BPM</span>
                     </div>

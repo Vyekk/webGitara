@@ -190,42 +190,47 @@ export function usePlayer(tablature: Tablature | null, defaultBpm: number, tone?
     }, []);
 
     // fromIndex: opcjonalnie krok, od którego zacząć (np. odsłuch od zaznaczonego miejsca w edytorze).
-    const play = useCallback(async (fromIndex?: number) => {
-        if (steps.length === 0) return;
-        await startAudio();
-        try {
-            await readyRef.current;
-        } catch {
-            return;
-        }
-        const transport = getTransport();
-        let from =
-            typeof fromIndex === 'number'
-                ? Math.min(lastStep, Math.max(0, fromIndex))
-                : currentStep >= lastStep && !loop
-                  ? 0
-                  : currentStep;
-        if (loop && (from < loop.start || from > loop.end)) from = loop.start;
-        loopPasses.current = 0;
-        setCurrentStep(from);
-        const offset = `${timeline.starts[from] ?? 0}i`;
-        setIsPlaying(true);
-
-        if (countIn && volumeRef.current) {
-            const beat = 60 / bpmRef.current;
-            const t0 = now() + 0.05;
-            for (let i = 0; i < BEATS_PER_BAR; i++) {
-                playClick(t0 + i * beat, i === 0, volumeRef.current);
-                countInTimers.current.push(window.setTimeout(() => setCountInBeat(i + 1), (0.05 + i * beat) * 1000));
+    const play = useCallback(
+        async (fromIndex?: number) => {
+            if (steps.length === 0) return;
+            await startAudio();
+            try {
+                await readyRef.current;
+            } catch {
+                return;
             }
-            countInTimers.current.push(
-                window.setTimeout(() => setCountInBeat(null), (0.05 + BEATS_PER_BAR * beat) * 1000),
-            );
-            transport.start(t0 + BEATS_PER_BAR * beat, offset);
-        } else {
-            transport.start(undefined, offset);
-        }
-    }, [steps, currentStep, lastStep, loop, timeline, countIn]);
+            const transport = getTransport();
+            let from =
+                typeof fromIndex === 'number'
+                    ? Math.min(lastStep, Math.max(0, fromIndex))
+                    : currentStep >= lastStep && !loop
+                    ? 0
+                    : currentStep;
+            if (loop && (from < loop.start || from > loop.end)) from = loop.start;
+            loopPasses.current = 0;
+            setCurrentStep(from);
+            const offset = `${timeline.starts[from] ?? 0}i`;
+            setIsPlaying(true);
+
+            if (countIn && volumeRef.current) {
+                const beat = 60 / bpmRef.current;
+                const t0 = now() + 0.05;
+                for (let i = 0; i < BEATS_PER_BAR; i++) {
+                    playClick(t0 + i * beat, i === 0, volumeRef.current);
+                    countInTimers.current.push(
+                        window.setTimeout(() => setCountInBeat(i + 1), (0.05 + i * beat) * 1000),
+                    );
+                }
+                countInTimers.current.push(
+                    window.setTimeout(() => setCountInBeat(null), (0.05 + BEATS_PER_BAR * beat) * 1000),
+                );
+                transport.start(t0 + BEATS_PER_BAR * beat, offset);
+            } else {
+                transport.start(undefined, offset);
+            }
+        },
+        [steps, currentStep, lastStep, loop, timeline, countIn],
+    );
 
     const togglePlay = useCallback(() => (isPlaying ? stop() : play()), [isPlaying, play, stop]);
 
