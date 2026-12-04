@@ -1,5 +1,6 @@
 import {
     Filter,
+    Limiter,
     Gain,
     MembraneSynth,
     Reverb,
@@ -27,6 +28,8 @@ const samples = new Map<number, ToneAudioBuffer[]>();
 let fxInput: Gain | null = null;
 let fxNodes: ToneAudioNode[] = [];
 let room: Reverb | null = null;
+// Limiter na samym końcu: sygnał nigdy nie przekracza bezpiecznego poziomu (bez przycinania i charczenia).
+let limiter: Limiter | null = null;
 
 type Voice = { gain: Gain };
 const lastVoice: Record<number, Voice | undefined> = {};
@@ -44,8 +47,10 @@ const nearestSample = (midi: number) =>
 export async function setupSamplePlayer(volume: Volume): Promise<void> {
     disposeSamplePlayer();
     fxInput = new Gain(1);
-    room = new Reverb({ decay: 1.1, preDelay: 0.01, wet: 0.12 });
-    room.connect(volume);
+    limiter = new Limiter(-3);
+    limiter.connect(volume);
+    room = new Reverb({ decay: 1.1, preDelay: 0.01, wet: 0.1 });
+    room.connect(limiter);
     fxInput.connect(room);
     await Promise.all(
         SAMPLE_MIDI.flatMap((midi) =>
@@ -73,6 +78,8 @@ export function disposeSamplePlayer(): void {
     fxInput = null;
     room?.dispose();
     room = null;
+    limiter?.dispose();
+    limiter = null;
 }
 
 const shaper = (drive: number) => {
@@ -117,10 +124,11 @@ export function setTone(tone: SongTone | undefined): void {
             new Filter({ type: 'peaking', frequency: 700, Q: 0.7, gain: 3 }),
             new Gain(1.5 + 3 * g),
             shaper(0.15 + 0.35 * g),
-            new Filter({ type: 'peaking', frequency: 120, Q: 1, gain: 2 }),
+            new Filter({ type: 'peaking', frequency: 120, Q: 1, gain: 1 }),
             new Filter({ type: 'peaking', frequency: 2800, Q: 1, gain: 2 }),
             new Filter({ type: 'lowpass', frequency: 6000, rolloff: -48 }),
-            new Gain(0.6 - 0.15 * g),
+            new Filter({ type: 'highpass', frequency: 85, rolloff: -24 }),
+            new Gain(0.45 - 0.12 * g),
         );
     } else {
         nodes.push(
@@ -133,14 +141,15 @@ export function setTone(tone: SongTone | undefined): void {
             new Gain(2.5),
             shaper(0.5 + 0.3 * g),
             // Barwa wzmacniacza: wycięty środek, podbity bas i „presence”.
-            new Filter({ type: 'lowshelf', frequency: 160, gain: 4 }),
+            new Filter({ type: 'lowshelf', frequency: 160, gain: 1 }),
             new Filter({ type: 'peaking', frequency: 500, Q: 0.9, gain: -6 }),
             new Filter({ type: 'peaking', frequency: 3000, Q: 1.1, gain: 4 }),
-            // Kolumna 4x12: rezonans ok. 110 Hz i stromo obcięta góra (głośniki gitarowe nie grają powyżej ~5 kHz).
-            new Filter({ type: 'peaking', frequency: 110, Q: 1.4, gain: 3 }),
+            // Kolumna 4x12: lekki rezonans basu i stromo obcięta góra (głośniki gitarowe nie grają powyżej ~5 kHz).
+            // Najniższe częstotliwości wycinamy mocno: przy niskich strojach przeciążały małe głośniki.
+            new Filter({ type: 'peaking', frequency: 120, Q: 1.2, gain: 1.5 }),
             new Filter({ type: 'lowpass', frequency: 5200, rolloff: -48 }),
-            new Filter(75, 'highpass'),
-            new Gain(0.32 - 0.08 * g),
+            new Filter({ type: 'highpass', frequency: 95, rolloff: -24 }),
+            new Gain(0.22 - 0.05 * g),
         );
     }
     fxInput.chain(...nodes, room);
