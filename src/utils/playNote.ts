@@ -23,7 +23,6 @@ const sampleUrl = (midi: number, variant: number) => `/samples/electric/${midi}_
 const OPEN_STRING_MIDI: Record<number, number> = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
 
 const samples = new Map<number, ToneAudioBuffer[]>();
-let output: Volume | null = null;
 // Wejście efektów: głosy strun → wzmacniacz → kolumna → pogłos → głośność.
 let fxInput: Gain | null = null;
 let fxNodes: ToneAudioNode[] = [];
@@ -44,7 +43,6 @@ const nearestSample = (midi: number) =>
 // Wczytuje próbki i czeka, aż wszystkie będą gotowe.
 export async function setupSamplePlayer(volume: Volume): Promise<void> {
     disposeSamplePlayer();
-    output = volume;
     fxInput = new Gain(1);
     room = new Reverb({ decay: 1.1, preDelay: 0.01, wet: 0.12 });
     room.connect(volume);
@@ -75,7 +73,6 @@ export function disposeSamplePlayer(): void {
     fxInput = null;
     room?.dispose();
     room = null;
-    output = null;
 }
 
 const shaper = (drive: number) => {
