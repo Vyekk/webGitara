@@ -77,9 +77,7 @@ const SUFFIX: Record<string, Technique> = { b: 'bend', r: 'release', '~': 'vibra
 // 7b (podciągnięcie o cały ton; 7b1 pół tonu, 7b3 półtora), 7r (puszczenie), 7~, 7m (palm mute), x.
 export const CELL_PATTERN = /^([hp/\\])?(\d{1,2})?(b[123]?|r[123]?|~|m)?$|^x$/;
 
-export const parseCell = (
-    value: string | undefined,
-): { fret: number; technique?: Technique; bend?: number } | null => {
+export const parseCell = (value: string | undefined): { fret: number; technique?: Technique; bend?: number } | null => {
     if (!value) return null;
     const v = value.trim().toLowerCase();
     if (v === 'x') return { fret: 0, technique: 'dead' };

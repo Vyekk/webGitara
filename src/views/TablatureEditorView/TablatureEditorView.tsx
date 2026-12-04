@@ -562,8 +562,10 @@ const TablatureEditorView = () => {
                         </button>
                         <span className={styles.toolLabel}>{newSongBpm} BPM</span>
                     </div>
-                    <p className={styles.toolHint}>Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie. Techniki
-                        możesz też wpisać w komórce jak w tabach: h7, p5, /7, 7b, 7r, 7~, 7m, x.</p>
+                    <p className={styles.toolHint}>
+                        Kliknij kolumnę w tabulaturze, a potem wybierz narzędzie. Techniki możesz też wpisać w komórce
+                        jak w tabach: h7, p5, /7, 7b, 7r, 7~, 7m, x.
+                    </p>
                 </section>
 
                 <div className={styles.lines}>

@@ -75,12 +75,19 @@ export type NoteOptions = {
     fromFret?: number;
 };
 
-export function playNote(stringNumber: number, fret: number, durationSec: number, time?: number, opts: NoteOptions = {}) {
+export function playNote(
+    stringNumber: number,
+    fret: number,
+    durationSec: number,
+    time?: number,
+    opts: NoteOptions = {},
+) {
     const buffer = buffers[stringNumber];
     if (!buffer || !buffer.loaded || !output) return;
     const t = time ?? now();
     const { technique, bend = 2 } = opts;
-    const legato = technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
+    const legato =
+        technique === 'hammer' || technique === 'pull' || technique === 'slideUp' || technique === 'slideDown';
 
     // Struna gra jeden dźwięk: wyciszamy poprzedni na tej strunie.
     const previous = lastVoice[stringNumber];
@@ -135,7 +142,7 @@ export function playNote(stringNumber: number, fret: number, durationSec: number
         pr.setValueAtTime(target, t);
         const steps = Math.min(240, Math.ceil(duration * 40));
         for (let k = 1; k <= steps; k++) {
-            const tk = t + 0.12 + (k / 40);
+            const tk = t + 0.12 + k / 40;
             if (tk > t + duration) break;
             pr.linearRampToValueAtTime(target * rate(0.3 * Math.sin(2 * Math.PI * 5.5 * (k / 40))), tk);
         }

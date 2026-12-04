@@ -1,7 +1,15 @@
 import { CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { TabNote } from 'types';
 import NoteHighway from 'components/NoteHighway/NoteHighway';
-import { NUMBER_OF_FRETS, STRINGS, noteName, playableNotes, stringColor, techniqueMark, techniqueName } from 'player/music';
+import {
+    NUMBER_OF_FRETS,
+    STRINGS,
+    noteName,
+    playableNotes,
+    stringColor,
+    techniqueMark,
+    techniqueName,
+} from 'player/music';
 import styles from './GuitarNeck.module.scss';
 
 export type LabelMode = 'note' | 'fret' | 'none';

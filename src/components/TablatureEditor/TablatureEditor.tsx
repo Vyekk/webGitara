@@ -228,7 +228,9 @@ const TablatureEditor: React.FC<TablatureEditorProps> = ({
                                             ] || ''
                                         ).length > 2 || undefined
                                     }
-                                    aria-label={`Struna ${numberOfStrings - stringIndex}, kolumna ${tabColumnIndex + 1}`}
+                                    aria-label={`Struna ${numberOfStrings - stringIndex}, kolumna ${
+                                        tabColumnIndex + 1
+                                    }`}
                                     onFocus={handleTablatureInputClick}
                                 ></input>
                             </div>
