@@ -211,7 +211,8 @@ export function playNote(
     if (legato) level *= 0.8;
     // Palm mute: dłoń gasi strunę, ale atak kostki zostaje. Dźwięk nie jest ucinany, tylko bardzo szybko
     // wygasa (szybciej przy krótkich nutach, np. w galopie); całość trwa najwyżej ok. 0,35 s.
-    const muteDecay = technique === 'mute' ? Math.min(0.09, Math.max(0.04, durationSec * 0.25)) * (0.85 + Math.random() * 0.3) : 0;
+    const muteDecay =
+        technique === 'mute' ? Math.min(0.09, Math.max(0.04, durationSec * 0.25)) * (0.85 + Math.random() * 0.3) : 0;
     if (technique === 'mute') {
         duration = Math.min(duration, 0.35);
         level *= 0.95;
