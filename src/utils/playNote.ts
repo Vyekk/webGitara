@@ -212,10 +212,11 @@ export function playNote(
     // Palm mute: dłoń gasi strunę, ale atak kostki zostaje. Dźwięk nie jest ucinany, tylko bardzo szybko
     // wygasa (szybciej przy krótkich nutach, np. w galopie); całość trwa najwyżej ok. 0,35 s.
     const muteDecay =
-        technique === 'mute' ? Math.min(0.09, Math.max(0.04, durationSec * 0.25)) * (0.85 + Math.random() * 0.3) : 0;
+        technique === 'mute' ? Math.min(0.07, Math.max(0.03, durationSec * 0.2)) * (0.85 + Math.random() * 0.3) : 0;
     if (technique === 'mute') {
-        duration = Math.min(duration, 0.35);
-        level *= 0.95;
+        duration = Math.min(duration, 0.3);
+        // Przytłumiona struna drga słabiej, więc mniej się przesterowuje (ciemniejsze „czug”).
+        level *= 0.6;
     }
     if (technique === 'dead') {
         duration = 0.035;
@@ -228,12 +229,13 @@ export function playNote(
     let filter: Filter | null = null;
     let thump: Filter | null = null;
     if (technique === 'mute') {
-        // Filtr startuje otwarty (słychać jasny atak kostki) i w ok. 35 ms zamyka się do ~450 Hz;
-        // lekki rezonans i podbicie ok. 150 Hz dają niski „kopniak”, który przez przester brzmi jak „czug”.
-        filter = new Filter({ type: 'lowpass', frequency: 4500, Q: 1.4 });
-        filter.frequency.setValueAtTime(4500, t);
-        filter.frequency.exponentialRampToValueAtTime(380 + Math.random() * 140, t + 0.035);
-        thump = new Filter({ type: 'peaking', frequency: 150, Q: 1.1, gain: 5 });
+        // Filtr startuje otwarty (krótki, jasny atak kostki) i w ok. 10 ms zamyka się do ~300 Hz;
+        // rezonans i podbicie ok. 220 Hz (przechodzi przez wzmacniacz, niższe tony on obcina)
+        // dają niski „kopniak”, który przez przester brzmi jak „czug”.
+        filter = new Filter({ type: 'lowpass', frequency: 3000, Q: 2 });
+        filter.frequency.setValueAtTime(3000, t);
+        filter.frequency.exponentialRampToValueAtTime(260 + Math.random() * 80, t + 0.01);
+        thump = new Filter({ type: 'peaking', frequency: 220, Q: 1.2, gain: 8 });
         source.chain(filter, thump, gain, fxInput);
     } else if (technique === 'dead') {
         filter = new Filter(1200, 'lowpass');
